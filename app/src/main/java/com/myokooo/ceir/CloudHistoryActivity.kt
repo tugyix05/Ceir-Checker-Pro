@@ -68,7 +68,16 @@ class CloudHistoryActivity : AppCompatActivity() {
         cloudEmptyText = findViewById(R.id.cloudEmptyText)
         cloudStatusText = findViewById(R.id.cloudStatusText)
 
-        adapter = HistoryAdapter { entity -> confirmDeleteCloudRow(entity) }
+        adapter = HistoryAdapter(
+            onDelete = { entity -> confirmDeleteCloudRow(entity) },
+            onRescan = { entity ->
+                MainActivity.resetSignal = false
+                startActivity(android.content.Intent(this, MainActivity::class.java).apply {
+                    putExtra("imei1", entity.imei1)
+                    putExtra("imei2", entity.imei2)
+                })
+            }
+        )
         cloudList.layoutManager = LinearLayoutManager(this)
         cloudList.adapter = adapter
 
