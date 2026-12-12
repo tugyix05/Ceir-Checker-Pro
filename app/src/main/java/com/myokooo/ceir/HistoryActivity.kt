@@ -72,9 +72,15 @@ class HistoryActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             db.scanDao().getAll().collectLatest { list ->
-                adapter.submitList(list)
-                emptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-                historyList.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
+                val filled = list.map { scan ->
+                    if (scan.brand.isNullOrBlank() && scan.model.isNullOrBlank()) {
+                        val tac = withContext(Dispatchers.IO) { TacLookup.lookup(applicationContext, scan.imei1) }
+                        if (tac != null) scan.copy(brand = tac.brand, model = tac.model) else scan
+                    } else scan
+                }
+                adapter.submitList(filled)
+                emptyText.visibility = if (filled.isEmpty()) View.VISIBLE else View.GONE
+                historyList.visibility = if (filled.isEmpty()) View.GONE else View.VISIBLE
             }
         }
 

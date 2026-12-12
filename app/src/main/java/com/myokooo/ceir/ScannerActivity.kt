@@ -360,14 +360,19 @@ class ScannerActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val dao = AppDatabase.get(applicationContext).scanDao()
+                val tac = TacLookup.lookup(applicationContext, imei1)
                 val existing = dao.findByImeiPair(imei1, imei2)
                 if (existing != null) {
-                    dao.insert(existing.copy(scannedAt = System.currentTimeMillis()))
+                    dao.insert(existing.copy(
+                        scannedAt = System.currentTimeMillis(),
+                        brand = existing.brand?.takeIf { it.isNotBlank() } ?: tac?.brand,
+                        model = existing.model?.takeIf { it.isNotBlank() } ?: tac?.model
+                    ))
                 } else {
                     val deviceId = android.provider.Settings.Secure.getString(
                         contentResolver, android.provider.Settings.Secure.ANDROID_ID
                     ) ?: ""
-                    dao.insert(ScanEntity(deviceId = deviceId, imei1 = imei1, imei2 = imei2))
+                    dao.insert(ScanEntity(deviceId = deviceId, imei1 = imei1, imei2 = imei2, brand = tac?.brand, model = tac?.model))
                 }
                 Log.d(TAG, "scan-save: $imei1 / ${imei2 ?: "—"}")
                 // Auto-sync: a scan alone must upload right away, not wait
