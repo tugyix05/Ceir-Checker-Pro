@@ -110,7 +110,7 @@ class HistoryAdapter(
             DensityUtils.scaledSp(holder.deviceName, 14f, f)
             DensityUtils.scaledSp(holder.dateText, 11f, f)
             DensityUtils.scaledSp(holder.imeiCountBadge, 10f, f)
-            DensityUtils.scaledSp(holder.uncheckedBadge, 10f, f)
+            DensityUtils.scaledSp(holder.uncheckedBadge, 9f, f)
             DensityUtils.scaledSp(holder.deleteBtn, 13f, f)
             DensityUtils.scaledSp(holder.imei1RowText, 12f, f)
             DensityUtils.scaledSp(holder.imei2RowText, 12f, f)
