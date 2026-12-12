@@ -27,9 +27,16 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
             <TextView
                 android:id="@+id/deviceName"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:text="Device"
                 android:textSize="14sp"
@@ -37,6 +44,21 @@
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:textColor="#F5F5F4" />
+                <TextView
+                    android:id="@+id/paySummaryBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Paid/Unpaid"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:layout_marginStart="8dp"
+                    android:singleLine="true"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -68,19 +90,6 @@
                     android:paddingBottom="2dp"
                     android:layout_marginStart="8dp" />
 
-                <TextView
-                    android:id="@+id/paySummaryBadge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Paid/Unpaid"
-                    android:textSize="10sp"
-                    android:textStyle="bold"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
-                    android:layout_marginStart="8dp"
-                    android:visibility="gone" />
 
                 <!-- Scan-save badge: unchecked row (no CEIR result yet). -->
                 <TextView
