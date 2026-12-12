@@ -513,17 +513,20 @@ function verifyEachSingle(imeis) {
   progress('Verifying ' + imeis.length + ' IMEI(s)...');
   setLoadMsg('Verifying IMEI(s)...');
   console.log('[CEIR] stage: verify-start n=' + imeis.length);
-  var jobs = imeis.map(function (imei, idx) {
-    return verifyOne(imei, idx, 1).then(function (one) {
-      return { idx: idx, one: one };
-    }, function (e) {
-      // FIX: keep diagText through the wrapper so the Diagnostics card renders
-      var ne = new Error('IMEI ' + (idx + 1) + ' (' + shortImei(imei) + '): ' + ((e && e.message) || e));
-      try { if (e && e.diagText) ne.diagText = e.diagText; } catch (x) {}
-      throw ne;
+  var chain = Promise.resolve([]);
+  imeis.forEach(function (imei, idx) {
+    chain = chain.then(function (pairs) {
+      return verifyOne(imei, 0, 1).then(function (one) {
+        pairs.push({ idx: idx, one: one });
+        return pairs;
+      }, function (e) {
+        var ne = new Error('IMEI ' + (idx + 1) + ' (' + shortImei(imei) + '): ' + ((e && e.message) || e));
+        try { if (e && e.diagText) ne.diagText = e.diagText; } catch (x) {}
+        throw ne;
+      });
     });
   });
-  return Promise.all(jobs).then(function (pairs) {
+  return chain.then(function (pairs) {
     pairs.sort(function (a, b) { return a.idx - b.idx; });
     console.log('[CEIR] stage: verify-done');
     return pairs.map(function (p) { return p.one; });
@@ -587,6 +590,11 @@ function ensureOverlay() {
   root.className = 'cxr';
   root.innerHTML = '<div class="cxr-in" id="cxr-in"></div>';
   document.body.appendChild(root);
+  try {
+    new MutationObserver(function () {
+      if (!document.getElementById('cxr-root')) document.body.appendChild(root);
+    }).observe(document.body, { childList: true });
+  } catch (e) {}
   return root;
 }
 function setHtml(html) {
@@ -753,7 +761,7 @@ function doCheck(imei1, imei2) {
     // Fix D: pre-mint the device-data token NOW, in parallel with the Verifies,
     // so the unpaid path doesn't pay another full token round-trip afterwards.
     // If the pre-mint fails, finishUnpaid falls back to a queued mint.
-    var deviceTokenP = freshTokenSlot('device-data', 0).then(function (t) {
+    var deviceTokenP = Promise.resolve(null); if (false) freshTokenSlot('device-data', 0).then(function (t) {
       console.log('[CEIR] stage: device-token-preminted len=' + (t ? String(t.length) : 'null'));
       return t;
     }, function (e) {
