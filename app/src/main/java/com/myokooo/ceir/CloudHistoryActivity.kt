@@ -35,47 +35,7 @@ class CloudHistoryActivity : AppCompatActivity() {
 
     companion object {
         fun promptAndOpen(context: Context) {
-            context.startActivity(
-                Intent(context, CloudHistoryActivity::class.java)
-            )
-        }
-    }
-
-    private lateinit var lockView: LinearLayout
-    private lateinit var keyInput: EditText
-    private lateinit var keyConfirmInput: EditText
-    private lateinit var unlockBtn: Button
-    private lateinit var lockErrorText: TextView
-    private lateinit var lockHintText: TextView
-    private lateinit var cloudList: RecyclerView
-    private lateinit var cloudEmptyText: TextView
-    private lateinit var cloudStatusText: TextView
-    private lateinit var adapter: HistoryAdapter
-
-    private var setupMode = false
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_cloud_history)
-
-        lockView = findViewById(R.id.lockView)
-        keyInput = findViewById(R.id.keyInput)
-        keyConfirmInput = findViewById(R.id.keyConfirmInput)
-        unlockBtn = findViewById(R.id.unlockBtn)
-        lockErrorText = findViewById(R.id.lockErrorText)
-        lockHintText = findViewById(R.id.lockHintText)
-        cloudList = findViewById(R.id.cloudList)
-        cloudEmptyText = findViewById(R.id.cloudEmptyText)
-        cloudStatusText = findViewById(R.id.cloudStatusText)
-
-        adapter = HistoryAdapter(
-            onDelete = { entity -> confirmDeleteCloudRow(entity) },
-            onRescan = { entity ->
-                MainActivity.resetSignal = false
-                startActivity(android.content.Intent(this, MainActivity::class.java).apply {
-                    putExtra("imei1", entity.imei1)
-                    putExtra("imei2", entity.imei2)
-                })
+            KiwiHandoff.open(this@CloudHistoryActivity, scan.imei1, scan.imei2)
             }
         )
         cloudList.layoutManager = LinearLayoutManager(this)

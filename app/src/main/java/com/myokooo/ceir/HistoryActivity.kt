@@ -58,11 +58,7 @@ class HistoryActivity : AppCompatActivity() {
         adapter = HistoryAdapter(
             onDelete = { scan -> deleteScan(scan) },
             onRescan = { scan ->
-                MainActivity.resetSignal = false
-                startActivity(android.content.Intent(this, MainActivity::class.java).apply {
-                    putExtra("imei1", scan.imei1)
-                    putExtra("imei2", scan.imei2)
-                })
+                KiwiHandoff.open(this, scan.imei1, scan.imei2)
             }
         )
         historyList.layoutManager = LinearLayoutManager(this)

@@ -186,10 +186,7 @@ class ScannerActivity : AppCompatActivity() {
                         val (slot1, slot2) = assignSlots(detectedImeis)
                         val imei1 = slot1?.value ?: ""
                         val imei2 = slot2?.value ?: ""
-                        val intent = Intent(this, MainActivity::class.java)
-                        intent.putExtra("imei1", imei1)
-                        intent.putExtra("imei2", imei2)
-                        startActivity(intent)
+                        KiwiHandoff.open(this, imei1, imei2)
                         // NOTE: no finish() — Back from result returns here with IMEIs preserved
                     } else {
                         Toast.makeText(this, "IMEI မရှိသေးပါ", Toast.LENGTH_SHORT).show()
