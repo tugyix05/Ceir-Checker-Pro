@@ -7,6 +7,7 @@ import android.widget.Toast
 
 object KiwiHandoff {
     fun open(context: Context, imei1: String, imei2: String?) {
+        try { context.startForegroundService(Intent(context, ResultServer::class.java)) } catch (_: Exception) {}
         val url = buildString {
             append("https://ceir.gov.mm/pay-tax?ceir_imei1=")
             append(Uri.encode(imei1))
