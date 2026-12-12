@@ -35,10 +35,10 @@
 
             <TextView
                 android:id="@+id/deviceName"
-                android:layout_width="wrap_content"
+                android:layout_width="104dp"
                 android:layout_height="wrap_content"
                 android:text="Device"
-                android:textSize="14sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 android:singleLine="true"
                 android:ellipsize="end"
@@ -84,7 +84,7 @@
 
                 <TextView
                     android:id="@+id/dateText"
-                    android:layout_width="wrap_content"
+                    android:layout_width="104dp"
                     android:layout_height="wrap_content"
                     android:text="—"
                     android:textSize="11sp"
@@ -112,10 +112,10 @@
 
         <Button
             android:id="@+id/rescanBtn"
-            android:layout_width="wrap_content"
+            android:layout_width="38dp"
             android:layout_height="34dp"
-            android:text="Rescan"
-            android:textSize="12sp"
+            android:text="↻"
+            android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="#FFC400"
             android:background="@drawable/bg_btn_ghost"
