@@ -605,7 +605,7 @@ class MainActivity : AppCompatActivity() {
         fun onProgress(message: String) {
             Log.d("CEIR", "Progress: $message")
             runOnUiThread {
-                if (message.contains("Turnstile") && message.contains("နှိပ်")) {
+                if (message.contains("Turnstile") || message.startsWith("Verifying")) {
                     // Reveal the WebView so the Turnstile checkbox is clickable;
                     // the native loading panel was covering it.
                     stopLoadingBarAnimation()

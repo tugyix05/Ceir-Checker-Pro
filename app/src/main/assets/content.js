@@ -243,7 +243,7 @@ function ensureWidgetSlot(action, slot) {
       if (!key) { resolve(false); return; }
       var holder = document.createElement('div');
       holder.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#fff;border-radius:8px;'; holder.setAttribute('data-ceir-own','1');
-      document.body.appendChild(holder);
+      var _ov = document.getElementById('cxr-root'); (_ov || document.body).appendChild(holder);
       tsHolders[k] = holder;
       try {
         var wid = window.turnstile.render(holder, {
