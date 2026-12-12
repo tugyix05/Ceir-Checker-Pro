@@ -68,6 +68,20 @@
                     android:paddingBottom="2dp"
                     android:layout_marginStart="8dp" />
 
+                <TextView
+                    android:id="@+id/paySummaryBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Paid/Unpaid"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:layout_marginStart="8dp"
+                    android:visibility="gone" />
+
                 <!-- Scan-save badge: unchecked row (no CEIR result yet). -->
                 <TextView
                     android:id="@+id/uncheckedBadge"
@@ -86,6 +100,18 @@
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
+
+        <Button
+            android:id="@+id/rescanBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:text="Rescan"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#FFC400"
+            android:background="@drawable/bg_btn_ghost"
+            android:stateListAnimator="@null"
+            android:layout_marginEnd="6dp" />
 
         <Button
             android:id="@+id/deleteBtn"

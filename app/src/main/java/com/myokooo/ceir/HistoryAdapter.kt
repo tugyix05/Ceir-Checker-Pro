@@ -20,7 +20,8 @@ import java.util.Date
 import java.util.Locale
 
 class HistoryAdapter(
-    private val onDelete: (ScanEntity) -> Unit
+    private val onDelete: (ScanEntity) -> Unit,
+    private val onRescan: (ScanEntity) -> Unit
 ) : ListAdapter<ScanEntity, HistoryAdapter.VH>(DIFF) {
 
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -49,7 +50,9 @@ class HistoryAdapter(
         val dateText: TextView = v.findViewById(R.id.dateText)
         val imeiCountBadge: TextView = v.findViewById(R.id.imeiCountBadge)
         val uncheckedBadge: TextView = v.findViewById(R.id.uncheckedBadge)
+        val paySummaryBadge: TextView = v.findViewById(R.id.paySummaryBadge)
         val deleteBtn: Button = v.findViewById(R.id.deleteBtn)
+        val rescanBtn: Button = v.findViewById(R.id.rescanBtn)
         val expandArea: LinearLayout = v.findViewById(R.id.expandArea)
         val imei1RowText: TextView = v.findViewById(R.id.imei1RowText)
         val imei1Badge: TextView = v.findViewById(R.id.imei1Badge)
@@ -150,6 +153,28 @@ class HistoryAdapter(
         }
 
         holder.deleteBtn.setOnClickListener { onDelete(item) }
+        val p1 = item.imei1TaxPayment.equals("Paid", ignoreCase = true)
+        val p2 = item.imei2TaxPayment.equals("Paid", ignoreCase = true)
+        val checked = !item.imei1TaxPayment.isNullOrBlank()
+        val bothPaid = checked && p1 && (!hasImei2 || p2)
+        holder.rescanBtn.visibility = if (bothPaid) View.GONE else View.VISIBLE
+        holder.rescanBtn.setOnClickListener { onRescan(item) }
+        if (!checked) {
+            holder.paySummaryBadge.visibility = View.GONE
+        } else {
+            holder.paySummaryBadge.visibility = View.VISIBLE
+            val (label, bgColor, fgColor) = when {
+                bothPaid -> Triple("Paid/Paid", 0xFF0F2E1F.toInt(), 0xFF4ADE80.toInt())
+                p1 || p2 -> Triple("Paid/Unpaid", 0xFF172554.toInt(), 0xFF60A5FA.toInt())
+                else -> Triple("Unpaid/Unpaid", 0xFF3B1212.toInt(), 0xFFF87171.toInt())
+            }
+            holder.paySummaryBadge.text = label
+            holder.paySummaryBadge.background = GradientDrawable().apply {
+                cornerRadius = 999f
+                setColor(bgColor)
+            }
+            holder.paySummaryBadge.setTextColor(fgColor)
+        }
     }
 
     private fun setPayBadge(tv: TextView, taxPayment: String?) {

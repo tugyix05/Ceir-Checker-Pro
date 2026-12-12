@@ -55,7 +55,16 @@ class HistoryActivity : AppCompatActivity() {
         clearBtn = findViewById(R.id.clearBtn)
         beeBtn = findViewById(R.id.beeBtn)
 
-        adapter = HistoryAdapter { scan -> deleteScan(scan) }
+        adapter = HistoryAdapter(
+            onDelete = { scan -> deleteScan(scan) },
+            onRescan = { scan ->
+                MainActivity.resetSignal = false
+                startActivity(android.content.Intent(this, MainActivity::class.java).apply {
+                    putExtra("imei1", scan.imei1)
+                    putExtra("imei2", scan.imei2)
+                })
+            }
+        )
         historyList.layoutManager = LinearLayoutManager(this)
         historyList.adapter = adapter
 
