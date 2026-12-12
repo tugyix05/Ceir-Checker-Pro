@@ -91,7 +91,7 @@ class HistoryAdapter(
         // Scan-save badge: no CEIR result yet (imei1Status blank) → show
         // "မစစ်ရသေးဘူး" on the collapsed card. A later check fills the
         // status in place, so the badge clears by itself — no extra code.
-        val unchecked = item.imei1Status.isNullOrBlank()
+        val unchecked = item.imei1Status.isNullOrBlank() && item.imei1TaxPayment.isNullOrBlank()
         holder.uncheckedBadge.visibility = if (unchecked) View.VISIBLE else View.GONE
 
         // Expand / collapse — model name ကို နှိပ်ရင်
