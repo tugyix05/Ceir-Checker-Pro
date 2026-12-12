@@ -304,13 +304,18 @@ function tokenForSlot(action, slot) {
     tsPendingByKey[k] = function (t) {
       if (t) finish(t); else finish(null, new Error('turnstile error'));
     };
+    var execTry = 0;
+    function doExecute() {
+      if (done) return;
+      execTry++;
+      console.log('[CEIR] marker execute action=' + action + ' slot=' + slot + ' try=' + execTry);
+      try { window.turnstile.execute(wid); } catch (e) { console.log('[CEIR] marker execute-error ' + ((e&&e.message)||e)); }
+      if (execTry < 8) setTimeout(doExecute, 3000);
+    }
     setTimeout(function () {
       if (done) return;
       try { window.turnstile.reset(wid); } catch (e) {}
-      setTimeout(function () {
-        if (done) return;
-        console.log('[CEIR] marker execute action=' + action + ' slot=' + slot); try { window.turnstile.execute(wid); } catch (e) { console.log('[CEIR] marker execute-error ' + ((e&&e.message)||e)); finish(null, e); }
-      }, 300);
+      setTimeout(doExecute, 300);
     }, 100);
   });
 }
