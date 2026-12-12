@@ -343,17 +343,22 @@ function backoffMs(attempt) {
 // The fresh single-use Turnstile token is still solved here per call and passed
 // as an argument — it is never logged. Returns the same shape apiCall expects.
 function nativeApiCall(method, path, token, body) {
-  return new Promise(function (resolve) {
-    var out = null;
-    try {
-      out = JSON.parse(Android.nativeApi(method, path, token, body ? JSON.stringify(body) : ''));
-    } catch (e) {
-      resolve({ status: 0, ok: false, statusText: 'bridge error',
-        text: 'nativeApi failed: ' + ((e && e.message) || e), path: path });
-      return;
-    }
-    resolve({ status: out.status, ok: out.ok, statusText: '',
-      text: (out && out.text) || '', path: path });
+  var sep = path.indexOf('?') === -1 ? '?' : '&';
+  var url = location.origin + path + sep + 'altchaData=' + encodeURIComponent(token);
+  console.log('[CEIR] marker api-fetch path=' + path);
+  return fetch(url, {
+    method: method,
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/plain, */*' },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) {
+    return r.text().then(function (text) {
+      console.log('[CEIR] marker api-response path=' + path + ' status=' + r.status + ' len=' + text.length);
+      return { status: r.status, ok: r.ok, statusText: r.statusText || '', text: text, path: path };
+    });
+  }).catch(function (e) {
+    console.log('[CEIR] marker api-fetch-error ' + ((e && e.message) || e));
+    return { status: 0, ok: false, statusText: 'fetch error', text: String((e && e.message) || e), path: path };
   });
 }
 
