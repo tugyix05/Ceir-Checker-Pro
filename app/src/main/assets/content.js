@@ -5,6 +5,14 @@
 // ============================================================
 (function () {
 'use strict';
+(function () {
+  var origLog = console.log;
+  console.log = function () {
+    var msg = Array.prototype.join.call(arguments, ' ');
+    try { if (typeof Android !== 'undefined' && Android.onLog) Android.onLog(msg); } catch (e) {}
+    return origLog.apply(console, arguments);
+  };
+})();
 
 var API_BASE = 'https://ceir.gov.mm';
 

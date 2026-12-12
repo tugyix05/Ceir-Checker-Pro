@@ -54,6 +54,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var loadingPanel: LinearLayout
     private lateinit var loadingText: TextView
+    private lateinit var logText: TextView
+    private val logLines = mutableListOf<String>()
     private lateinit var loadingBarContainer: LinearLayout
     private lateinit var errorPanel: LinearLayout
     private lateinit var errorText: TextView
@@ -98,6 +100,8 @@ class MainActivity : AppCompatActivity() {
             webView = findViewById(R.id.webView)
             loadingPanel = findViewById(R.id.loadingPanel)
             loadingText = findViewById(R.id.loadingText)
+            logText = findViewById(R.id.logText)
+            logText.setOnClickListener { copyToClipboard(logLines.joinToString("\n")) }
             loadingBarContainer = findViewById(R.id.loadingBarContainer)
             errorPanel = findViewById(R.id.errorPanel)
             errorText = findViewById(R.id.errorText)
@@ -584,6 +588,16 @@ class MainActivity : AppCompatActivity() {
                 stopLoadingBarAnimation()
                 loadingPanel.visibility = View.GONE
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+            }
+        }
+
+        @JavascriptInterface
+        fun onLog(message: String) {
+            runOnUiThread {
+                val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+                logLines.add("[$ts] $message")
+                if (logLines.size > 80) logLines.removeAt(0)
+                logText.text = logLines.takeLast(12).joinToString("\n")
             }
         }
 
