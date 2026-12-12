@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.myokooo.ceir.data.AppDatabase
 import com.myokooo.ceir.data.ScanEntity
+import com.myokooo.ceir.sync.SyncWorker
 import kotlinx.coroutines.launch
 
 class ResultActivity : AppCompatActivity() {
@@ -38,7 +39,8 @@ class ResultActivity : AppCompatActivity() {
                     dao.insert(ScanEntity(deviceId = deviceId, imei1 = imei1, imei2 = imei2,
                         imei1TaxPayment = s1, imei2TaxPayment = s2, brand = brand, model = model))
                 }
-                Toast.makeText(this@ResultActivity, "Result save ပြီးပြီ", Toast.LENGTH_SHORT).show()
+                SyncWorker.scheduleNow(applicationContext)
+                    Toast.makeText(this@ResultActivity, "Result save ပြီးပြီ", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(this@ResultActivity, "Save error: ${e.message}", Toast.LENGTH_LONG).show()
             }

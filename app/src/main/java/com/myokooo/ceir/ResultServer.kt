@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.IBinder
 import com.myokooo.ceir.data.AppDatabase
 import com.myokooo.ceir.data.ScanEntity
+import com.myokooo.ceir.sync.SyncWorker
 import kotlinx.coroutines.*
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -56,8 +57,9 @@ class ResultServer : Service() {
                                             brand = params["brand"], model = params["model"]))
                                     }
                                 }
+                                com.myokooo.ceir.sync.SyncWorker.scheduleNow(applicationContext)
                                 val out = socket.getOutputStream()
-                                out.write("HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 2\r\n\r\nOK".toByteArray())
+                                out.write("HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nContent-Length: 2\r\n\r\nOK".toByteArray())
                                 out.flush()
                             } catch (_: Exception) {
                             } finally { try { socket.close() } catch (_: Exception) {} }
