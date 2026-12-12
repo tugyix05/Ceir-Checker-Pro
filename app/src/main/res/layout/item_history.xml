@@ -112,6 +112,10 @@
 
         <Button
             android:id="@+id/rescanBtn"
+            android:padding="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:includeFontPadding="false"
             android:layout_width="38dp"
             android:layout_height="34dp"
             android:text="♻️"
@@ -124,6 +128,10 @@
 
         <Button
             android:id="@+id/deleteBtn"
+            android:padding="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:includeFontPadding="false"
             android:layout_width="38dp"
             android:layout_height="34dp"
             android:text="🗑"
