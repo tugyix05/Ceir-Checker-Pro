@@ -177,6 +177,7 @@ function ensureTurnstile() {
 var tsWidgets = {};
 var tsHolders = {};
 var tsPendingByKey = {};
+var tsExtendByKey = {};
 var tsHealRefresh = {};
 var tokenQueue = Promise.resolve();
 
@@ -233,16 +234,22 @@ function ensureWidgetSlot(action, slot) {
     start.then(function () { return findSitekeyAsync(action); }).then(function (key) {
       if (!key) { resolve(false); return; }
       var holder = document.createElement('div');
-      holder.style.cssText = 'position:fixed;width:2px;height:2px;left:-20px;top:-20px;overflow:hidden;opacity:0.01;pointer-events:none;';
+      holder.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#fff;border-radius:8px;'; holder.setAttribute('data-ceir-own','1');
       document.body.appendChild(holder);
       tsHolders[k] = holder;
       try {
         var wid = window.turnstile.render(holder, {
           sitekey: key, action: action,
-          theme: 'auto', appearance: 'interaction-only', execution: 'execute', size: 'invisible',
+          theme: 'auto', appearance: 'interaction-only', execution: 'execute', size: 'flexible',
           callback: function (t) { var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); },
-          'error-callback': function () { var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null); },
-          'expired-callback': function () {}
+          'before-interactive-callback': function () {
+            console.log('[CEIR] turnstile interaction needed action=' + action + ' slot=' + slot);
+            try { setLoadMsg('Turnstile နှိပ်ပေးပါ'); progress('Turnstile နှိပ်ပေးပါ'); } catch (e) {}
+            if (tsExtendByKey[k]) tsExtendByKey[k]();
+          },
+          'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); },
+          'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null); },
+          'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); }
         });
         tsWidgets[k] = wid;
         resolve(true);
@@ -256,11 +263,16 @@ function tokenForSlot(action, slot) {
     var wid = tsWidgets[k];
     if (wid == null) { reject(new Error('no widget')); return; }
     var done = false;
-    // Phase 1: 60s -> 25s timeout; reset the widget on timeout so the next mint starts clean.
-    var to = setTimeout(function () {
-      try { window.turnstile.reset(wid); } catch (e) {}
-      finish(null, new Error('token timeout (' + k + ')'));
-    }, 25000);
+    var to = null;
+    function armTimeout(ms) {
+      if (to) clearTimeout(to);
+      to = setTimeout(function () {
+        try { window.turnstile.reset(wid); } catch (e) {}
+        finish(null, new Error('token timeout (' + k + ')'));
+      }, ms);
+    }
+    armTimeout(25000);
+    tsExtendByKey[k] = function () { armTimeout(120000); };
     // Extension-port: poll getResponse() — catches a token whose callback
     // never fired (the exact token-timeout symptom, 2026-11-21).
     var iv = setInterval(function () {
@@ -275,7 +287,7 @@ function tokenForSlot(action, slot) {
       } catch (e) {}
     }, 500);
     function finish(t, err) {
-      if (done) return; done = true; clearTimeout(to); clearInterval(iv);
+      if (done) return; done = true; clearTimeout(to); clearInterval(iv); tsExtendByKey[k] = null;
       tsPendingByKey[k] = null;
       if (err) reject(err); else resolve(t);
     }
