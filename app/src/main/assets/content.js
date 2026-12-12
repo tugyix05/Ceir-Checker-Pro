@@ -247,7 +247,7 @@ function ensureWidgetSlot(action, slot) {
             try { setLoadMsg('Turnstile နှိပ်ပေးပါ'); progress('Turnstile နှိပ်ပေးပါ'); } catch (e) {}
             if (tsExtendByKey[k]) tsExtendByKey[k]();
           },
-          'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); },
+          'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); try { progress('Verifying IMEI(s)...'); } catch (e) {} },
           'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null); },
           'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); }
         });

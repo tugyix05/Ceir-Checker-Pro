@@ -591,8 +591,19 @@ class MainActivity : AppCompatActivity() {
         fun onProgress(message: String) {
             Log.d("CEIR", "Progress: $message")
             runOnUiThread {
-                if (loadingPanel.visibility == View.VISIBLE) {
+                if (message.contains("Turnstile") && message.contains("နှိပ်")) {
+                    // Reveal the WebView so the Turnstile checkbox is clickable;
+                    // the native loading panel was covering it.
+                    stopLoadingBarAnimation()
+                    loadingPanel.visibility = View.GONE
+                    webView.visibility = View.VISIBLE
+                    webView.bringToFront()
+                } else if (loadingPanel.visibility == View.VISIBLE) {
                     loadingText.text = message
+                } else {
+                    loadingPanel.visibility = View.VISIBLE
+                    loadingText.text = message
+                    startLoadingBarAnimation()
                 }
             }
         }
