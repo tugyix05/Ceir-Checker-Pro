@@ -274,6 +274,7 @@ class ScannerActivity : AppCompatActivity() {
     }
 
     private fun showCapturedState() {
+        if (scanState == "captured") return
         scanState = "captured"
         // Scan-save (2026-11-21): scan alone saves to History now.
         saveScannedToHistory()
@@ -752,7 +753,7 @@ class ScannerActivity : AppCompatActivity() {
 
                 refreshSlotDisplay()
 
-                if (detectedImeis.size >= 2) {
+                if (detectedImeis.size >= 2 && scanState != "captured") {
                     running = false
                     showCapturedState()
                 }

@@ -39,6 +39,9 @@ interface ScanDao {
     suspend fun findByImeiPair(a: String, b: String?): ScanEntity?
 
     /** Item 13 — Clear button: local history only (cloud untouched). */
+    @Query("DELETE FROM scans WHERE rowid NOT IN (SELECT MIN(rowid) FROM scans GROUP BY imei1, imei2)")
+    suspend fun deleteDuplicates()
+
     @Query("DELETE FROM scans")
     suspend fun deleteAll()
 }

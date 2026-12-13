@@ -76,6 +76,7 @@ class HistoryActivity : AppCompatActivity() {
         )
 
         lifecycleScope.launch {
+            withContext(Dispatchers.IO) { db.scanDao().deleteDuplicates() }
             db.scanDao().getAll().collectLatest { list ->
                 val filled = list.map { scan ->
                     if (scan.brand.isNullOrBlank() && scan.model.isNullOrBlank()) {
