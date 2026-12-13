@@ -107,7 +107,7 @@ class HistoryAdapter(
             val dm = ctx.resources.displayMetrics
             val f = DensityUtils.cardFactor(cardHeightPx.toFloat(), dm)
             DensityUtils.scaledPadding(holder.cardRoot, dm, 10f, 8f, 10f, 8f, f)
-            DensityUtils.scaledSp(holder.deviceName, 14f, f)
+            DensityUtils.scaledSp(holder.deviceName, 10f, f)
             DensityUtils.scaledSp(holder.dateText, 11f, f)
             DensityUtils.scaledSp(holder.imeiCountBadge, 10f, f)
             DensityUtils.scaledSp(holder.uncheckedBadge, 10f, f)
@@ -157,7 +157,7 @@ class HistoryAdapter(
         val p2 = item.imei2TaxPayment.equals("Paid", ignoreCase = true)
         val checked = !item.imei1TaxPayment.isNullOrBlank()
         val bothPaid = checked && p1 && (!hasImei2 || p2)
-        holder.rescanBtn.visibility = if (bothPaid) View.GONE else View.VISIBLE
+        holder.rescanBtn.visibility = if (bothPaid) View.INVISIBLE else View.VISIBLE
         holder.rescanBtn.setOnClickListener { onRescan(item) }
         if (!checked) {
             holder.paySummaryBadge.visibility = View.GONE

@@ -75,6 +75,7 @@
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
                     android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
                     android:visibility="gone" />
             </LinearLayout>
 
@@ -87,7 +88,8 @@
 
                 <TextView
                     android:id="@+id/dateText"
-                    android:layout_width="100dp"
+                    android:layout_width="wrap_content"
+                    android:singleLine="true"
                     android:layout_height="wrap_content"
                     android:text="—"
                     android:textSize="11sp"
@@ -107,7 +109,8 @@
                     android:paddingEnd="8dp"
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
-                    android:layout_marginStart="8dp" />
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp" />
 
 
                 <!-- Scan-save badge: unchecked row (no CEIR result yet). -->
