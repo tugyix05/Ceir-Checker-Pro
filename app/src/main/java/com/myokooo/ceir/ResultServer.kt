@@ -50,7 +50,7 @@ class ResultServer : Service() {
                                             imei2TaxPayment = if (same) params["s2"] else params["s1"],
                                             brand = params["brand"] ?: existing.brand,
                                             model = params["model"] ?: existing.model,
-                                            scannedAt = System.currentTimeMillis(), syncStatus = 0))
+                                            syncStatus = 0))
                                     } else {
                                         dao.insert(ScanEntity(deviceId = deviceId, imei1 = imei1, imei2 = imei2,
                                             imei1TaxPayment = params["s1"], imei2TaxPayment = params["s2"],

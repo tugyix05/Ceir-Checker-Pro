@@ -18,7 +18,8 @@ object KiwiHandoff {
         }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
             setPackage("com.kiwibrowser.browser")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("com.android.browser.application_id", context.packageName)
         }
         try {
             context.startActivity(intent)

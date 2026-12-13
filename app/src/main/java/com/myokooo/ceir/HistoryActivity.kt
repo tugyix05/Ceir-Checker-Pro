@@ -42,7 +42,7 @@ class HistoryActivity : AppCompatActivity() {
         }
 
     private val db by lazy { AppDatabase.get(this) }
-    private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+    private val dateFmt = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -235,9 +235,9 @@ class HistoryActivity : AppCompatActivity() {
     private fun parseCsvDate(s: String): Long? {
         if (s.isBlank()) return null
         return try {
-            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).parse(s)?.time
+            SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).parse(s)?.time
         } catch (e: Exception) {
-            null
+            try { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).parse(s)?.time } catch (_: Exception) { null }
         }
     }
 

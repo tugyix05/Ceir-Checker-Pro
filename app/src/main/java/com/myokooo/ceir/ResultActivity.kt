@@ -32,8 +32,7 @@ class ResultActivity : AppCompatActivity() {
                         imei2TaxPayment = if (sameOrder) s2 else s1,
                         brand = brand ?: existing.brand,
                         model = model ?: existing.model,
-                        scannedAt = System.currentTimeMillis(),
-                        syncStatus = 0
+                                                syncStatus = 0
                     ))
                 } else {
                     dao.insert(ScanEntity(deviceId = deviceId, imei1 = imei1, imei2 = imei2,

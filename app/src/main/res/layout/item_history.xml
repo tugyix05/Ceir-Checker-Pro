@@ -35,12 +35,12 @@
 
             <TextView
                 android:id="@+id/deviceName"
-                android:layout_width="104dp"
+                android:layout_width="100dp"
                 android:layout_height="wrap_content"
                 android:text="Device"
-                android:textSize="12sp"
+                android:textSize="10sp"
                 android:textStyle="bold"
-                android:singleLine="true"
+                android:maxLines="2"
                 android:ellipsize="end"
                 android:textColor="#F5F5F4" />
                 <TextView
@@ -84,7 +84,7 @@
 
                 <TextView
                     android:id="@+id/dateText"
-                    android:layout_width="104dp"
+                    android:layout_width="100dp"
                     android:layout_height="wrap_content"
                     android:text="—"
                     android:textSize="11sp"

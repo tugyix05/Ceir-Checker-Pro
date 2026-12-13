@@ -24,7 +24,7 @@ class HistoryAdapter(
     private val onRescan: (ScanEntity) -> Unit
 ) : ListAdapter<ScanEntity, HistoryAdapter.VH>(DIFF) {
 
-    private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+    private val dateFmt = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault())
     private val expanded = mutableSetOf<String>()
 
     // Item 8 — adaptive: set from HistoryActivity once the list is measured.
