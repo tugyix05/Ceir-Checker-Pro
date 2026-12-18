@@ -345,7 +345,7 @@
             android:layout_height="48dp"
             android:layout_weight="1"
             android:layout_marginEnd="4dp"
-            android:text="🕘 History"
+            android:text="History"
             android:textColor="#A1A1AA"
             android:textSize="14sp"
             android:background="@drawable/bg_btn_ghost"

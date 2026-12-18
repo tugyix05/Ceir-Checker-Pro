@@ -25,6 +25,7 @@ def breakdown(tta):
 # Arithmetic anchors + sweep
 check("anchor Redmi 15", breakdown(111038) == (315001, 15750, 16538, 78750, 32288))
 check("anchor Redmi 15C", breakdown(88090) == (249901, 12495, 13120, 62475, 25615))
+check("anchor Redmi Note 11R 5G", breakdown(114739) == (325501, 16275, 17089, 81375, 33364))
 check("tta 0/1/2", [breakdown(t)[3] for t in (0, 1, 2)] == [0, 1, 2])
 counts = {-1: 0, 0: 0, 1: 0}
 ok = True
@@ -125,25 +126,57 @@ check("recents persisted", "tax_recents.json" in tax)
 check("recents cap 20", "RECENTS_CAP = 20" in tax)
 check("typing filter matches only", ".contains(q)" in tax)
 
-def add_recent(recents, brand, model, cap=20):
-    k = key(brand, model)
-    return ([(brand, model)] + [r for r in recents if key(r[0], r[1]) != k])[:cap]
+def add_recent(recents, brand, model, tax_ks, cap=20):
+    k = (key(brand, model), tax_ks)
+    return ([(brand, model, tax_ks)] +
+            [r for r in recents if (key(r[0], r[1]), r[2]) != k])[:cap]
 
 rec = []
-for b, m in [("Redmi", "Redmi 15"), ("Vivo", "Vivo X200 FE"), (" redmi ", "REDMI 15")]:
-    rec = add_recent(rec, b, m)
-check("recents newest first dedupe", [key(b, m) for b, m in rec] ==
-      ["redmi|redmi 15", "vivo|vivo x200 fe"])
+for b, m, tx in [("Redmi", "Redmi 15", 111038), ("Vivo", "Vivo X200 FE", None),
+                 (" redmi ", "REDMI 15", 111038)]:
+    rec = add_recent(rec, b, m, tx)
+check("recents newest first dedupe", [(key(b, m), tx) for b, m, tx in rec] ==
+      [("redmi|redmi 15", 111038), ("vivo|vivo x200 fe", None)])
+# duplicate keys: both amounts stay, exact row reopens (planted
+# Brand+Model-only dedupe must fail this)
+rec = []
+for tx in (259088, 310905, 259088):
+    rec = add_recent(rec, "Xiaomi", "Xiaomi Civi 3", tx)
+check("recents duplicate-key amounts both kept",
+      [tx for _, _, tx in rec] == [259088, 310905])
 rec = []
 for i in range(25):
-    rec = add_recent(rec, "Brand", f"Model {i}")
+    rec = add_recent(rec, "Brand", f"Model {i}", 1000 + i)
 check("recents cap enforced", len(rec) == 20 and rec[0][1] == "Model 24" and rec[-1][1] == "Model 5")
-# empty-query shown = recents resolved, no recents = no device rows
-all_rows = [("Redmi", "Redmi 15", 111038), ("Vivo", "Vivo X200 FE", None)]
+# empty-query shown = recents resolved exact, no recents = no device rows
+all_rows = [("Redmi", "Redmi 15", 111038), ("Vivo", "Vivo X200 FE", None),
+            ("Xiaomi", "Xiaomi Civi 3", 259088), ("Xiaomi", "Xiaomi Civi 3", 310905)]
 def shown_empty(recents):
-    return [r for b, m in recents for r in all_rows if key(r[0], r[1]) == key(b, m)][:1] if recents else []
+    out = []
+    for b, m, tx in recents:
+        hit = [r for r in all_rows if key(r[0], r[1]) == key(b, m) and r[2] == tx]
+        if hit:
+            out.append(hit[0])
+    return out
 check("no recents no device rows", shown_empty([]) == [])
-check("recents rows only", shown_empty([("Vivo", "Vivo X200 FE")]) == [all_rows[1]])
+check("recents rows only", shown_empty([("Vivo", "Vivo X200 FE", None)]) == [all_rows[1]])
+check("recent exact amount resolves",
+      shown_empty([("Xiaomi", "Xiaomi Civi 3", 310905)]) == [all_rows[3]])
+check("unresolved recent dropped", shown_empty([("Xiaomi", "Xiaomi Civi 3", 999)]) == [])
+
+# Phone fix 4 source checks: planted Copy/Share/clock must FAIL
+check("no Copy in Tax", "Copy" not in tax)
+check("no Share in Tax", "Share" not in tax)
+check("no Guide/Settings nav in Tax", "CEIR Guide" not in tax and "Feedback" not in tax)
+check("Details button only card", '"ⓘ Details"' in tax)
+check("found banner", "ရှာဖွေသည့်မော်ဒယ် - တွေ့ရှိပါသည်" in tax)
+check("airport CD+CT card", "Airport Custom Tax (PD Form)" in tax and '"CD + CT"' in tax)
+check("breakdown rows", all(s in tax for s in
+      ["Customs Duty (BP × 5%)", "Commercial Tax (5% of BP + CD)",
+       "Redemption Fine (BP × 25%)", "Standard TTA (CD + CT + RF)"]))
+check("clock icon gone layout", "🕘" not in layout and "🕐" not in layout)
+check("history text only", 'android:text="History"' in layout)
+check("recents identity tax_ks", "it.third == row.taxKs" in tax)
 
 db = json.loads((ROOT / "app/src/main/assets/ceir-tax-db.json").read_text())
 check("bundled rows 403", len(db["rows"]) == 403)

@@ -71,12 +71,14 @@ class TaxActivity : AppCompatActivity() {
     private lateinit var listView: ListView
     private lateinit var detailPanel: LinearLayout
     private lateinit var detailContent: LinearLayout
+    private lateinit var selectedPanel: LinearLayout
+    private lateinit var selectedContent: LinearLayout
     private lateinit var syncBtn: Button
 
     private val cacheFile get() = File(filesDir, "tax_cache.json")
     private val markerFile get() = File(filesDir, "tax_marker.log")
     private val recentsFile get() = File(filesDir, "tax_recents.json")
-    private var recents: List<Pair<String, String>> = emptyList()
+    private var recents: List<Triple<String, String, Long?>> = emptyList()
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -149,11 +151,26 @@ class TaxActivity : AppCompatActivity() {
 
         listView = ListView(this).apply {
             divider = null; setBackgroundColor(bg)
-            setOnItemClickListener { _, _, pos, _ -> showDetail(shown[pos]) }
+            setOnItemClickListener { _, _, pos, _ -> showSelected(shown[pos]) }
         }
         root.addView(listView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ).apply { topMargin = dp(8) })
+
+        // Selected model card replaces the list; Details button only.
+        selectedPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = View.GONE
+        }
+        selectedContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(bg)
+        }
+        val selectedScroll = ScrollView(this).apply { addView(selectedContent) }
+        selectedPanel.addView(selectedScroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ).apply { topMargin = dp(10) })
+        root.addView(selectedPanel, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
 
         // Detail panel replaces the list; Export at top, Close at bottom,
         // scroll content in the middle so no button is ever covered.
@@ -174,7 +191,7 @@ class TaxActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ).apply { topMargin = dp(10) })
         val closeBtn = actionButton("ပိတ်မည် (Close)", false)
-        closeBtn.setOnClickListener { hideDetail() }
+        closeBtn.setOnClickListener { hideDetails() }
         detailPanel.addView(closeBtn, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
         ).apply { topMargin = dp(10) })
@@ -263,14 +280,19 @@ class TaxActivity : AppCompatActivity() {
         shown = if (q.isEmpty()) {
             // Phone direct 2026-12-18: no device list by default,
             // recent searches only. Typing shows matches only.
-            recents.mapNotNull { (brand, model) ->
-                rows.firstOrNull { TaxLogic.key(it.brand, it.model) == TaxLogic.key(brand, model) }
+            recents.mapNotNull { (brand, model, taxKs) ->
+                rows.firstOrNull {
+                    TaxLogic.key(it.brand, it.model) == TaxLogic.key(brand, model) &&
+                        it.taxKs == taxKs
+                }
             }
         } else rows.filter {
             (it.brand + " " + it.model).lowercase(Locale.ROOT).contains(q)
         }
         recentHeading.visibility =
-            if (q.isEmpty() && shown.isNotEmpty() && detailPanel.visibility != View.VISIBLE)
+            if (q.isEmpty() && shown.isNotEmpty() &&
+                detailPanel.visibility != View.VISIBLE &&
+                selectedPanel.visibility != View.VISIBLE)
                 View.VISIBLE else View.GONE
         noMatchText.visibility = if (shown.isEmpty() && q.isNotEmpty()) View.VISIBLE else View.GONE
         listView.adapter = object : ArrayAdapter<TaxRow>(this, 0, shown) {
@@ -297,10 +319,16 @@ class TaxActivity : AppCompatActivity() {
         try {
             if (recentsFile.exists()) {
                 val arr = JSONArray(recentsFile.readText())
-                val loaded = mutableListOf<Pair<String, String>>()
+                val loaded = mutableListOf<Triple<String, String, Long?>>()
                 for (i in 0 until arr.length()) {
-                    val o = arr.getJSONObject(i)
-                    loaded.add(o.getString("brand") to o.getString("model"))
+                    try {
+                        val o = arr.getJSONObject(i)
+                        val tax = if (!o.has("tax_ks") || o.isNull("tax_ks")) null
+                            else o.getLong("tax_ks")
+                        loaded.add(Triple(o.getString("brand"), o.getString("model"), tax))
+                    } catch (e: Exception) {
+                        // Corrupt entry dropped quietly, never crash.
+                    }
                 }
                 recents = loaded.take(RECENTS_CAP)
             }
@@ -312,12 +340,17 @@ class TaxActivity : AppCompatActivity() {
 
     private fun addRecent(row: TaxRow) {
         val k = TaxLogic.key(row.brand, row.model)
-        recents = (listOf(row.brand to row.model) +
-            recents.filter { TaxLogic.key(it.first, it.second) != k }).take(RECENTS_CAP)
+        recents = (listOf(Triple(row.brand, row.model, row.taxKs)) +
+            recents.filter {
+                !(TaxLogic.key(it.first, it.second) == k && it.third == row.taxKs)
+            }).take(RECENTS_CAP)
         try {
             val arr = JSONArray()
-            for ((brand, model) in recents) {
-                arr.put(JSONObject().apply { put("brand", brand); put("model", model) })
+            for ((brand, model, taxKs) in recents) {
+                arr.put(JSONObject().apply {
+                    put("brand", brand); put("model", model)
+                    if (taxKs == null) put("tax_ks", JSONObject.NULL) else put("tax_ks", taxKs)
+                })
             }
             recentsFile.writeText(arr.toString())
         } catch (e: Exception) {
@@ -325,69 +358,224 @@ class TaxActivity : AppCompatActivity() {
         }
     }
 
-    private fun amountLine(name: String, amount: Long) {
-        detailContent.addView(label("$name${money.format(amount)} ကျပ် (Ks)", 15f, white))
-        detailContent.addView(label("(${TaxLogic.burmeseWords(amount)})", 13f, gray)
-            .apply { setPadding(dp(12), 0, 0, dp(8)) })
+    private fun innerCard(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; background = card()
+        setPadding(dp(16), dp(16), dp(16), dp(16))
     }
 
-    private fun showDetail(row: TaxRow) {
+    private fun cardParams(top: Int = 10) = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+    ).apply { topMargin = dp(top) }
+
+    private fun showSelected(row: TaxRow) {
         selected = row
         addRecent(row)
-        detailContent.removeAllViews()
-        detailContent.addView(label(row.model, 20f, white, true))
-        detailContent.addView(label(row.brand, 14f, gray).apply {
-            setPadding(0, dp(2), 0, dp(12))
+        selectedContent.removeAllViews()
+        val box = innerCard()
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        }
+        val found = label("✓ ရှာဖွေသည့်မော်ဒယ် - တွေ့ရှိပါသည်", 13f,
+            Color.parseColor("#43D17C"), true).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#12351F")); cornerRadius = dp(10).toFloat()
+            }
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+        }
+        topRow.addView(found, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val closeX = label("×", 22f, gray).apply {
+            setPadding(dp(14), dp(2), dp(2), dp(2))
+            setOnClickListener { hideSelected() }
+        }
+        topRow.addView(closeX)
+        box.addView(topRow)
+        box.addView(label("BRAND", 12f, dim, true).apply {
+            setPadding(0, dp(18), 0, 0)
         })
-        detailContent.addView(label("ကျသင့်အခွန်ငွေ (TAX AMOUNT)", 13f, dim, true))
+        box.addView(label(row.brand.uppercase(Locale.ROOT), 22f, white, true))
+        box.addView(label("MODEL", 12f, dim, true).apply {
+            setPadding(0, dp(14), 0, 0)
+        })
+        box.addView(label(row.model, 22f, white, true))
+        val taxBox = innerCard().apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#17181A")); cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.parseColor("#3F3F46"))
+            }
+        }
+        taxBox.addView(label("ကျသင့်အခွန်ငွေ (TAX AMOUNT)", 13f, gray, true))
         if (row.taxKs == null) {
-            detailContent.addView(label("0 ကျပ် (Ks)", 26f, yellow, true))
-            detailContent.addView(label("(သုညကျပ်)", 15f, gray))
+            taxBox.addView(label("0 ကျပ် (Ks)", 34f, yellow, true))
+            taxBox.addView(label("(သုညကျပ်)", 15f, gray))
+        } else {
+            taxBox.addView(label("${money.format(row.taxKs)} ကျပ် (Ks)", 34f, yellow, true))
+            taxBox.addView(label("(${TaxLogic.burmeseWords(row.taxKs)})", 15f, gray))
+        }
+        box.addView(taxBox, cardParams(18))
+        val detailsBtn = actionButton("ⓘ Details", false)
+        detailsBtn.setOnClickListener { showDetails(row) }
+        box.addView(detailsBtn, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
+        ).apply { topMargin = dp(16) })
+        selectedContent.addView(box)
+        listView.visibility = View.GONE
+        noMatchText.visibility = View.GONE
+        recentHeading.visibility = View.GONE
+        detailPanel.visibility = View.GONE
+        selectedPanel.visibility = View.VISIBLE
+    }
+
+    private fun hideSelected() {
+        selectedPanel.visibility = View.GONE
+        detailPanel.visibility = View.GONE
+        listView.visibility = View.VISIBLE
+        applyFilter()
+    }
+
+    private fun breakdownRow(chip: String, title: String, sub: String,
+                             amount: Long, green: Boolean = false): LinearLayout {
+        val rowBox = innerCard().apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val chipView = label(chip, 14f,
+            if (green) Color.parseColor("#43D17C") else yellow, true).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#232628")); cornerRadius = dp(10).toFloat()
+            }
+            setPadding(dp(6), dp(10), dp(6), dp(10))
+        }
+        rowBox.addView(chipView, LinearLayout.LayoutParams(dp(52),
+            ViewGroup.LayoutParams.WRAP_CONTENT))
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(label(title, 15f, white))
+        texts.addView(label(sub, 13f, gray))
+        rowBox.addView(texts, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ).apply { marginStart = dp(12) })
+        rowBox.addView(label("${money.format(amount)} Ks", 16f,
+            if (green) Color.parseColor("#43D17C") else yellow, true))
+        return rowBox
+    }
+
+    private fun showDetails(row: TaxRow) {
+        selected = row
+        detailContent.removeAllViews()
+        val headRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        }
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(label("အခွန်အသေးစိတ်", 20f, white, true))
+        titles.addView(label("Tax Calculation Details", 13f, gray))
+        headRow.addView(titles, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        headRow.addView(label("×", 22f, gray).apply {
+            setPadding(dp(14), dp(2), dp(2), dp(2))
+            setOnClickListener { hideDetails() }
+        })
+        detailContent.addView(headRow)
+        val idBox = innerCard()
+        idBox.addView(label(row.brand.uppercase(Locale.ROOT), 13f, gray, true))
+        idBox.addView(label(row.model, 18f, white, true))
+        detailContent.addView(idBox, cardParams())
+        if (row.taxKs == null) {
+            val zeroBox = innerCard()
+            zeroBox.addView(label("ကျသင့်အခွန်ငွေ (TAX AMOUNT)", 13f, gray, true))
+            zeroBox.addView(label("0 ကျပ် (Ks)", 30f, yellow, true))
+            zeroBox.addView(label("(သုညကျပ်)", 15f, gray))
+            detailContent.addView(zeroBox, cardParams())
         } else {
             val tta = row.taxKs
-            detailContent.addView(label("${money.format(tta)} ကျပ် (Ks)", 26f, yellow, true))
-            detailContent.addView(label("(${TaxLogic.burmeseWords(tta)})", 15f, gray)
-                .apply { setPadding(0, 0, 0, dp(12)) })
             val b = TaxLogic.breakdown(tta)
             if (b == null) {
                 marker("breakdown guard withheld tta=$tta model=${row.model}")
-                detailContent.addView(label("စုစုပေါင်းအခွန် (Total Tax Amount - TTA): ${money.format(tta)} ကျပ် (Ks)", 15f, white))
+                val ttaBox = innerCard()
+                ttaBox.addView(label("စုစုပေါင်းအခွန် (Total Tax Amount - TTA)", 13f, gray, true))
+                ttaBox.addView(label("${money.format(tta)} ကျပ် (Ks)", 30f, yellow, true))
+                detailContent.addView(ttaBox, cardParams())
             } else {
-                detailContent.addView(label("အခွန်အစိတ်အပိုင်းများ (Tax Breakdown)", 14f, dim, true)
-                    .apply { setPadding(0, dp(4), 0, dp(8)) })
-                amountLine("အခြေခံတန်ဖိုး (BP): ", b.bp)
-                amountLine("အကောက်ခွန် (CD 5%): ", b.cd)
-                amountLine("ကုန်သွယ်လုပ်ငန်းခွန် (CT): ", b.ct)
-                amountLine("ဒဏ်ကြေး (RF 25%): ", b.rf)
-                amountLine("ပုံမှန် စုစုပေါင်းအခွန် (TTA): ", b.tta)
-                amountLine("လေဆိပ်အကောက်ခွန် (Airport Tax): ", b.airport)
+                val bpBox = innerCard()
+                bpBox.addView(label("အခြေခံဖုန်းတန်ဖိုး", 15f, white))
+                bpBox.addView(label("Base Price", 13f, gray))
+                bpBox.addView(label("${money.format(b.bp)} Ks (MMK)", 30f, yellow, true))
+                bpBox.addView(label(TaxLogic.burmeseWords(b.bp), 14f, gray))
+                detailContent.addView(bpBox, cardParams())
+                val airBox = innerCard().apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#17150D")); cornerRadius = dp(12).toFloat()
+                        setStroke(dp(1), Color.parseColor("#8A6D00"))
+                    }
+                }
+                val airHead = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                }
+                val airTitles = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                }
+                airTitles.addView(label("✈ လေဆိပ်အကောက်ခွန်", 15f, white))
+                airTitles.addView(label("Airport Custom Tax (PD Form)", 13f, gray))
+                airHead.addView(airTitles, LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                airHead.addView(label("CD + CT", 12f, Color.parseColor("#131300"), true).apply {
+                    background = GradientDrawable().apply {
+                        setColor(yellow); cornerRadius = dp(9).toFloat()
+                    }
+                    setPadding(dp(9), dp(4), dp(9), dp(4))
+                })
+                airBox.addView(airHead)
+                airBox.addView(label("${money.format(b.airport)} Ks (MMK)", 30f, yellow, true))
+                airBox.addView(label(TaxLogic.burmeseWords(b.airport), 14f, gray))
+                airBox.addView(label(
+                    "Airport Custom Tax သည် CD + CT ဖြင့် တွက်ချက်ထားခြင်းဖြစ်ပြီး " +
+                        "RF မပါဝင်ပါ။ လေဆိပ်တွင် PD Form ဖြင့် ကြေညာတင်သွင်းသော " +
+                        "ဖုန်းများအတွက်သာ သက်ဆိုင်ပါသည်။",
+                    13f, gray
+                ).apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#050607")); cornerRadius = dp(10).toFloat()
+                    }
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                }, cardParams(12))
+                detailContent.addView(airBox, cardParams())
+                detailContent.addView(label("အခွန်အစိတ်အပိုင်းများ (Tax Breakdown)",
+                    15f, white, true).apply { setPadding(dp(2), dp(18), dp(2), dp(2)) })
+                detailContent.addView(breakdownRow("CD", "အကောက်ခွန်",
+                    "Customs Duty (BP × 5%)", b.cd), cardParams(8))
+                detailContent.addView(breakdownRow("CT", "ကုန်သွယ်လုပ်ငန်းခွန်",
+                    "Commercial Tax (5% of BP + CD)", b.ct), cardParams(8))
+                detailContent.addView(breakdownRow("RF", "ဒဏ်ကြေး",
+                    "Redemption Fine (BP × 25%)", b.rf), cardParams(8))
+                detailContent.addView(breakdownRow("TTA", "ပုံမှန် စုစုပေါင်းအခွန်",
+                    "Standard TTA (CD + CT + RF)", b.tta, green = true), cardParams(8))
+                detailContent.addView(label(
+                    "မှတ်ချက်: CT (ကုန်သွယ်လုပ်ငန်းခွန်) ၏ ပုံသေနည်းမှာ " +
+                        "CT = 5% of (BP + CD) ဖြစ်ပါသည်။",
+                    13f, gray
+                ).apply { setPadding(dp(2), dp(14), dp(2), dp(2)) })
             }
         }
-        detailContent.addView(label(
-            "မှတ်ချက်: Airport Custom Tax သည် CD + CT သာဖြစ်ပြီး RF မပါဝင်ပါ။",
-            13f, gray
-        ).apply { setPadding(0, dp(12), 0, dp(6)) })
-        detailContent.addView(label(
-            "မှတ်ချက်: CT (ကုန်သွယ်လုပ်ငန်းခွန်) ၏ ပုံသေနည်းမှာ CT = 5% of (BP + CD) ဖြစ်ပါသည်။ " +
-                "လေဆိပ်တွင် PD Form ဖြင့် ကြေညာတင်သွင်းသော ဖုန်းများအတွက် CD + CT သာ ပေးဆောင်ရပြီး " +
-                "ဒဏ်ကြေး (RF 25%) ကင်းလွတ်ခွင့်ရှိပါသည်။",
-            13f, gray
-        ))
+        selectedPanel.visibility = View.GONE
         listView.visibility = View.GONE
         noMatchText.visibility = View.GONE
         recentHeading.visibility = View.GONE
         detailPanel.visibility = View.VISIBLE
     }
 
-    private fun hideDetail() {
+    private fun hideDetails() {
         detailPanel.visibility = View.GONE
-        listView.visibility = View.VISIBLE
-        applyFilter()
+        val row = selected
+        if (row != null) showSelected(row) else hideSelected()
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (detailPanel.visibility == View.VISIBLE) hideDetail() else super.onBackPressed()
+        when {
+            detailPanel.visibility == View.VISIBLE -> hideDetails()
+            selectedPanel.visibility == View.VISIBLE -> hideSelected()
+            else -> super.onBackPressed()
+        }
     }
 
     private fun syncNow(manual: Boolean) {
