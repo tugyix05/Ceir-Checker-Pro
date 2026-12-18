@@ -151,18 +151,25 @@ check("recents cap enforced", len(rec) == 20 and rec[0][1] == "Model 24" and rec
 # empty-query shown = recents resolved exact, no recents = no device rows
 all_rows = [("Redmi", "Redmi 15", 111038), ("Vivo", "Vivo X200 FE", None),
             ("Xiaomi", "Xiaomi Civi 3", 259088), ("Xiaomi", "Xiaomi Civi 3", 310905)]
-def shown_empty(recents):
+def shown_empty(recents, rows=all_rows):
     out = []
     for b, m, tx in recents:
-        hit = [r for r in all_rows if key(r[0], r[1]) == key(b, m) and r[2] == tx]
-        if hit:
-            out.append(hit[0])
+        same = [r for r in rows if key(r[0], r[1]) == key(b, m)]
+        exact = [r for r in same if r[2] == tx]
+        if exact:
+            out.append(exact[0])
+        elif len(same) == 1:
+            out.append(same[0])  # exact gone + unique: new amount
+        # exact gone + 2+ rows: drop quietly, never guess
     return out
 check("no recents no device rows", shown_empty([]) == [])
 check("recents rows only", shown_empty([("Vivo", "Vivo X200 FE", None)]) == [all_rows[1]])
 check("recent exact amount resolves",
       shown_empty([("Xiaomi", "Xiaomi Civi 3", 310905)]) == [all_rows[3]])
-check("unresolved recent dropped", shown_empty([("Xiaomi", "Xiaomi Civi 3", 999)]) == [])
+check("duplicate exact-gone dropped never guess", shown_empty([("Xiaomi", "Xiaomi Civi 3", 999)]) == [])
+check("unique exact-gone shows new amount",
+      shown_empty([("Redmi", "Redmi 15", 999)]) == [all_rows[0]])
+check("gone model dropped", shown_empty([("No", "Such", 1)]) == [])
 
 # Phone fix 4 source checks: planted Copy/Share/clock must FAIL
 check("no Copy in Tax", "Copy" not in tax)
@@ -177,6 +184,43 @@ check("breakdown rows", all(s in tax for s in
 check("clock icon gone layout", "🕘" not in layout and "🕐" not in layout)
 check("history text only", 'android:text="History"' in layout)
 check("recents identity tax_ks", "it.third == row.taxKs" in tax)
+
+# Yellow LEFT border 5dp #FFC61A every Tax card, not search/buttons/
+# tax-amount inner card. Audit function so planted mutations must FAIL.
+def border_audit(src):
+    bad = []
+    if 'Color.parseColor("#FFC61A")' not in src: bad.append("colour")
+    if "LinearLayout.LayoutParams(dp(5)" not in src: bad.append("unit-not-5dp")
+    if "LayoutParams(5," in src or "width = 5" in src: bad.append("literal-px")
+    # named cards: list, selected, breakdown, id, zero, tta, bp, air
+    if src.count("taxCard(") < 9: bad.append("border-missing-card")
+    if "val taxBox = innerCard()" not in src: bad.append("inner-card-bordered")
+    if "background = card()" not in src: bad.append("search-bordered-or-missing")
+    # breakdown rows separate cards: no bordered parent wrapping rows
+    if "detailContent.addView(breakdownRow" not in src: bad.append("double-border-parent")
+    return bad
+
+check("border audit real source", border_audit(tax) == [])
+check("planted border missing fails",
+      border_audit(tax.replace("val (bpBox, bpInner) = taxCard()",
+                               "val bpBox = innerCard(); val bpInner = bpBox")) != [])
+check("planted wrong unit px fails",
+      border_audit(tax.replace("LinearLayout.LayoutParams(dp(5)",
+                               "LinearLayout.LayoutParams(5,")) != [])
+check("planted wrong colour fails",
+      border_audit(tax.replace("#FFC61A", "#FF0000")) != [])
+check("planted border on inner tax card fails",
+      border_audit(tax.replace("val taxBox = innerCard()",
+                               "val (taxBox, _) = taxCard()")) != [])
+check("planted doubled border fails",
+      border_audit(tax.replace("detailContent.addView(breakdownRow",
+                               "detailContent.addView(taxCard().first) # breakdownRow")) != [])
+check("border not on buttons", "actionButton" in tax and
+      "leftBorderBar" not in tax.split("private fun actionButton")[1].split("override fun onCreate")[0])
+check("resolve exact-first source", "sameKey.firstOrNull { it.taxKs == taxKs }" in tax)
+check("resolve unique-only source", "if (sameKey.size == 1) sameKey[0] else null" in tax)
+check("details pinned outside scroll", "Details pinned outside the card scroll" in tax)
+check("export in details sheet top", tax.index('"↓ Export JPG"') < tax.index("detailContent = LinearLayout"))
 
 db = json.loads((ROOT / "app/src/main/assets/ceir-tax-db.json").read_text())
 check("bundled rows 403", len(db["rows"]) == 403)
