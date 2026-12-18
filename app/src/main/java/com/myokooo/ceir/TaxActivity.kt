@@ -1,0 +1,558 @@
+package com.myokooo.ceir
+
+import android.Manifest
+import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.text.Editable
+import android.text.TextWatcher
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.text.DecimalFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class TaxActivity : AppCompatActivity() {
+
+    private val bg = Color.parseColor("#0A0A0B")
+    private val cardBg = Color.parseColor("#141416")
+    private val yellow = Color.parseColor("#FFC400")
+    private val white = Color.parseColor("#F5F5F4")
+    private val gray = Color.parseColor("#A1A1AA")
+    private val dim = Color.parseColor("#71717A")
+    private val money = DecimalFormat("#,###")
+
+    private var rows: List<TaxRow> = emptyList()
+    private var shown: List<TaxRow> = emptyList()
+    private var lastSync: Long = 0L
+    private var syncing = false
+    private var exporting = false
+    private var selected: TaxRow? = null
+
+    private lateinit var countText: TextView
+    private lateinit var syncText: TextView
+    private lateinit var searchBox: EditText
+    private lateinit var noMatchText: TextView
+    private lateinit var listView: ListView
+    private lateinit var detailPanel: LinearLayout
+    private lateinit var detailContent: LinearLayout
+    private lateinit var syncBtn: Button
+
+    private val cacheFile get() = File(filesDir, "tax_cache.json")
+    private val markerFile get() = File(filesDir, "tax_marker.log")
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun card(): GradientDrawable = GradientDrawable().apply {
+        setColor(cardBg); cornerRadius = dp(12).toFloat()
+        setStroke(dp(1), Color.parseColor("#27272A"))
+    }
+
+    private fun label(text: String, size: Float, color: Int, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            this.text = text; textSize = size; setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+        }
+
+    private fun actionButton(text: String, filled: Boolean): Button = Button(this).apply {
+        this.text = text; textSize = 14f; isAllCaps = false
+        setTextColor(if (filled) Color.parseColor("#131300") else gray)
+        background = GradientDrawable().apply {
+            setColor(if (filled) yellow else Color.TRANSPARENT)
+            cornerRadius = dp(10).toFloat()
+            if (!filled) setStroke(dp(1), Color.parseColor("#3F3F46"))
+        }
+        stateListAnimator = null
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(bg)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(label("CEIR အခွန်ကျသင့်ငွေ စစ်ဆေးရန်", 18f, white, true),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        syncBtn = actionButton("Sync", false)
+        syncBtn.setOnClickListener { syncNow(manual = true) }
+        header.addView(syncBtn, LinearLayout.LayoutParams(dp(84), dp(44)))
+        root.addView(header)
+
+        countText = label("", 14f, yellow, true)
+        root.addView(countText, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(8) })
+        syncText = label("", 12f, dim)
+        root.addView(syncText)
+
+        searchBox = EditText(this).apply {
+            hint = "ဖုန်းမော်ဒယ်ရှာဖွေရန်"
+            setHintTextColor(dim); setTextColor(white); textSize = 16f
+            background = card(); setPadding(dp(14), dp(12), dp(14), dp(12))
+            isSingleLine = true
+        }
+        root.addView(searchBox, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(10) })
+
+        noMatchText = label(
+            "ကျေးဇူးပြု၍ model name သို့မဟုတ် စာလုံးပေါင်းမှန်ကန်စွာ ရိုက်နှိပ်ပြီး ပြန်လည်ရှာဖွေပေးပါဦး။",
+            14f, gray
+        ).apply { visibility = View.GONE; gravity = Gravity.CENTER; setPadding(dp(8), dp(24), dp(8), dp(24)) }
+        root.addView(noMatchText)
+
+        listView = ListView(this).apply {
+            divider = null; setBackgroundColor(bg)
+            setOnItemClickListener { _, _, pos, _ -> showDetail(shown[pos]) }
+        }
+        root.addView(listView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ).apply { topMargin = dp(8) })
+
+        // Detail panel replaces the list; Export at top, Close at bottom,
+        // scroll content in the middle so no button is ever covered.
+        detailPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = View.GONE
+        }
+        val exportBtn = actionButton("↓ Export JPG", true)
+        exportBtn.setOnClickListener { exportDetail() }
+        detailPanel.addView(exportBtn, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(10) })
+        detailContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(cardBg)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val scroll = ScrollView(this).apply { addView(detailContent) }
+        detailPanel.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ).apply { topMargin = dp(10) })
+        val closeBtn = actionButton("ပိတ်မည် (Close)", false)
+        closeBtn.setOnClickListener { hideDetail() }
+        detailPanel.addView(closeBtn, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(10) })
+        root.addView(detailPanel, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        setContentView(root)
+
+        searchBox.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) = applyFilter()
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+
+        loadCache()
+        applyFilter()
+        // Auto-check at most once per 24h.
+        if (System.currentTimeMillis() - lastSync > 24L * 60 * 60 * 1000) {
+            syncNow(manual = false)
+        }
+    }
+
+    private fun marker(msg: String) {
+        try {
+            markerFile.appendText("${System.currentTimeMillis()} $msg\n")
+        } catch (e: Exception) {
+            Log.e("CEIR_TAX", "marker fail", e)
+        }
+        Log.d("CEIR_TAX", msg)
+    }
+
+    private fun loadCache() {
+        try {
+            if (cacheFile.exists()) {
+                val obj = JSONObject(cacheFile.readText())
+                val arr = obj.getJSONArray("rows")
+                val loaded = mutableListOf<TaxRow>()
+                for (i in 0 until arr.length()) {
+                    val r = arr.getJSONObject(i)
+                    val tax = if (r.isNull("tax_ks")) null else r.getLong("tax_ks")
+                    loaded.add(TaxRow(r.getString("brand"), r.getString("model"), tax))
+                }
+                if (loaded.isNotEmpty()) {
+                    rows = loaded
+                    lastSync = obj.optLong("last_sync", 0L)
+                    updateCount()
+                    return
+                }
+            }
+        } catch (e: Exception) {
+            marker("cache load fail: ${e.message}")
+        }
+        // First install: bundled source data.
+        try {
+            val text = assets.open("ceir-tax-db.json").bufferedReader().readText()
+            val arr = JSONObject(text).getJSONArray("rows")
+            val loaded = mutableListOf<TaxRow>()
+            for (i in 0 until arr.length()) {
+                val r = arr.getJSONObject(i)
+                val tax = if (r.isNull("tax_ks")) null else r.getLong("tax_ks")
+                loaded.add(TaxRow(r.getString("brand"), r.getString("model"), tax))
+            }
+            rows = loaded
+        } catch (e: Exception) {
+            marker("bundled load fail: ${e.message}")
+            rows = emptyList()
+        }
+        updateCount()
+    }
+
+    private fun updateCount() {
+        countText.text = if (rows.isEmpty()) {
+            "Model အရေအတွက် မသိရသေး"
+        } else {
+            "ရှာဖွေနိုင်သည့်အရေအတွက်: ${TaxLogic.modelCount(rows)}"
+        }
+        syncText.text = if (lastSync > 0) {
+            "Last sync: " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(lastSync))
+        } else ""
+    }
+
+    private fun applyFilter() {
+        val q = searchBox.text.toString().trim().lowercase(Locale.ROOT)
+        shown = if (q.isEmpty()) rows else rows.filter {
+            (it.brand + " " + it.model).lowercase(Locale.ROOT).contains(q)
+        }
+        noMatchText.visibility = if (shown.isEmpty() && q.isNotEmpty()) View.VISIBLE else View.GONE
+        listView.adapter = object : ArrayAdapter<TaxRow>(this, 0, shown) {
+            override fun getView(pos: Int, convertView: View?, parent: ViewGroup): View {
+                val row = getItem(pos)!!
+                val box = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL; background = card()
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                }
+                box.addView(label(row.model, 16f, white, true))
+                val taxText = if (row.taxKs == null) "0 ကျပ် (Ks)"
+                    else "${money.format(row.taxKs)} ကျပ် (Ks)"
+                box.addView(label("${row.brand}  •  $taxText", 13f, gray))
+                val outer = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(4), 0, dp(4)); addView(box)
+                }
+                return outer
+            }
+        }
+    }
+
+    private fun amountLine(name: String, amount: Long) {
+        detailContent.addView(label("$name${money.format(amount)} ကျပ် (Ks)", 15f, white))
+        detailContent.addView(label("(${TaxLogic.burmeseWords(amount)})", 13f, gray)
+            .apply { setPadding(dp(12), 0, 0, dp(8)) })
+    }
+
+    private fun showDetail(row: TaxRow) {
+        selected = row
+        detailContent.removeAllViews()
+        detailContent.addView(label(row.model, 20f, white, true))
+        detailContent.addView(label(row.brand, 14f, gray).apply {
+            setPadding(0, dp(2), 0, dp(12))
+        })
+        detailContent.addView(label("ကျသင့်အခွန်ငွေ (TAX AMOUNT)", 13f, dim, true))
+        if (row.taxKs == null) {
+            detailContent.addView(label("0 ကျပ် (Ks)", 26f, yellow, true))
+            detailContent.addView(label("(သုညကျပ်)", 15f, gray))
+        } else {
+            val tta = row.taxKs
+            detailContent.addView(label("${money.format(tta)} ကျပ် (Ks)", 26f, yellow, true))
+            detailContent.addView(label("(${TaxLogic.burmeseWords(tta)})", 15f, gray)
+                .apply { setPadding(0, 0, 0, dp(12)) })
+            val b = TaxLogic.breakdown(tta)
+            if (b == null) {
+                marker("breakdown guard withheld tta=$tta model=${row.model}")
+                detailContent.addView(label("စုစုပေါင်းအခွန် (Total Tax Amount - TTA): ${money.format(tta)} ကျပ် (Ks)", 15f, white))
+            } else {
+                detailContent.addView(label("အခွန်အစိတ်အပိုင်းများ (Tax Breakdown)", 14f, dim, true)
+                    .apply { setPadding(0, dp(4), 0, dp(8)) })
+                amountLine("အခြေခံတန်ဖိုး (BP): ", b.bp)
+                amountLine("အကောက်ခွန် (CD 5%): ", b.cd)
+                amountLine("ကုန်သွယ်လုပ်ငန်းခွန် (CT): ", b.ct)
+                amountLine("ဒဏ်ကြေး (RF 25%): ", b.rf)
+                amountLine("ပုံမှန် စုစုပေါင်းအခွန် (TTA): ", b.tta)
+                amountLine("လေဆိပ်အကောက်ခွန် (Airport Tax): ", b.airport)
+            }
+        }
+        detailContent.addView(label(
+            "မှတ်ချက်: Airport Custom Tax သည် CD + CT သာဖြစ်ပြီး RF မပါဝင်ပါ။",
+            13f, gray
+        ).apply { setPadding(0, dp(12), 0, dp(6)) })
+        detailContent.addView(label(
+            "မှတ်ချက်: CT (ကုန်သွယ်လုပ်ငန်းခွန်) ၏ ပုံသေနည်းမှာ CT = 5% of (BP + CD) ဖြစ်ပါသည်။ " +
+                "လေဆိပ်တွင် PD Form ဖြင့် ကြေညာတင်သွင်းသော ဖုန်းများအတွက် CD + CT သာ ပေးဆောင်ရပြီး " +
+                "ဒဏ်ကြေး (RF 25%) ကင်းလွတ်ခွင့်ရှိပါသည်။",
+            13f, gray
+        ))
+        listView.visibility = View.GONE
+        noMatchText.visibility = View.GONE
+        detailPanel.visibility = View.VISIBLE
+    }
+
+    private fun hideDetail() {
+        detailPanel.visibility = View.GONE
+        listView.visibility = View.VISIBLE
+        applyFilter()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (detailPanel.visibility == View.VISIBLE) hideDetail() else super.onBackPressed()
+    }
+
+    private fun syncNow(manual: Boolean) {
+        if (syncing) return
+        syncing = true
+        syncBtn.isEnabled = false
+        syncBtn.text = "Sync…"
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { fetchAndMerge() }
+            syncing = false
+            syncBtn.isEnabled = true
+            syncBtn.text = "Sync"
+            if (result == null) {
+                applyFilter()
+                if (manual) Toast.makeText(this@TaxActivity, "Sync ✓", Toast.LENGTH_SHORT).show()
+            } else {
+                marker("sync fail: $result")
+                if (manual) Toast.makeText(this@TaxActivity, "Sync Fail: $result", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // Returns null on success, error text on failure. Old cache and
+    // last-sync stay untouched on every failure path.
+    private fun fetchAndMerge(): String? {
+        return try {
+            val url = URL(SYNC_URL)
+            val conn = url.openConnection() as HttpURLConnection
+            conn.connectTimeout = 20000
+            conn.readTimeout = 20000
+            if (conn.responseCode != 200) return "HTTP ${conn.responseCode}"
+            val body = conn.inputStream.bufferedReader().readText()
+            val arr = JSONArray(body)
+            val raw = mutableListOf<Triple<String, String, String>>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: return "row $i not object"
+                var brand = ""; var model = ""; var tax = ""
+                val keys = o.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val lk = k.lowercase(Locale.ROOT)
+                    val v = if (o.isNull(k)) "" else o.optString(k)
+                    when {
+                        lk.contains("brand") -> brand = v
+                        lk.contains("model") -> model = v
+                        lk.contains("tax") -> tax = v
+                    }
+                }
+                raw.add(Triple(brand, model, tax))
+            }
+            val clean = TaxLogic.cleanAndCheck(raw)
+            if (clean.error != null) return clean.error
+            val merged = TaxLogic.merge(rows, clean.rows)
+                ?: return "model count would drop"
+            saveCache(merged)
+            rows = merged
+            lastSync = System.currentTimeMillis()
+            runOnUiThread { updateCount() }
+            marker("sync ok rows=${merged.size} models=${TaxLogic.modelCount(merged)}")
+            null
+        } catch (e: Exception) {
+            e.message ?: "network error"
+        }
+    }
+
+    private fun saveCache(toSave: List<TaxRow>) {
+        val arr = JSONArray()
+        for (r in toSave) {
+            arr.put(JSONObject().apply {
+                put("brand", r.brand); put("model", r.model)
+                if (r.taxKs == null) put("tax_ks", JSONObject.NULL) else put("tax_ks", r.taxKs)
+            })
+        }
+        val hash = MessageDigest.getInstance("SHA-256")
+            .digest(arr.toString().toByteArray()).joinToString("") { "%02x".format(it) }
+        val obj = JSONObject().apply {
+            put("rows", arr)
+            put("last_sync", System.currentTimeMillis())
+            put("hash", hash)
+        }
+        val tmp = File(filesDir, "tax_cache.json.tmp")
+        tmp.writeText(obj.toString())
+        if (!tmp.renameTo(cacheFile)) {
+            cacheFile.writeText(obj.toString()); tmp.delete()
+        }
+    }
+
+    private fun exportDetail() {
+        val row = selected ?: return
+        if (exporting) return
+        if (Build.VERSION.SDK_INT < 29 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this, arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 77
+            )
+            return
+        }
+        exporting = true
+        lifecycleScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                try {
+                    val bitmap = renderDetail()
+                    writeJpg(bitmap, row.model)
+                    bitmap.recycle()
+                    null
+                } catch (e: Exception) {
+                    marker("export fail: ${e.message}")
+                    e.message ?: "export error"
+                }
+            }
+            exporting = false
+            if (error == null) {
+                Toast.makeText(this@TaxActivity,
+                    "JPG သိမ်းပြီး — Downloads/ceir-scanner/", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this@TaxActivity, "Export Fail: $error", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 77) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                exportDetail()
+            } else {
+                Toast.makeText(this, "Export Fail: permission denied", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun renderDetail(): Bitmap {
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(
+            detailContent.width.coerceAtLeast(dp(320)), View.MeasureSpec.EXACTLY
+        )
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        detailContent.measure(widthSpec, heightSpec)
+        val w = detailContent.measuredWidth
+        val h = detailContent.measuredHeight
+        detailContent.layout(0, 0, w, h)
+        val scale = minOf(1f, 1440f / w, 6000f / h)
+        val outW = (w * scale).toInt().coerceAtLeast(1)
+        val outH = (h * scale).toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(cardBg)
+        canvas.scale(scale, scale)
+        detailContent.draw(canvas)
+        return bitmap
+    }
+
+    private fun sanitize(name: String): String {
+        var s = name.replace(Regex("[^A-Za-z0-9-]"), "-")
+            .replace(Regex("-+"), "-").trim('-')
+        if (s.length > 40) s = s.substring(0, 40).trim('-')
+        return if (s.isEmpty()) "model" else s
+    }
+
+    private fun writeJpg(bitmap: Bitmap, model: String) {
+        val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
+        val base = "tax_${sanitize(model)}_$ts"
+        if (Build.VERSION.SDK_INT >= 29) {
+            var attempt = 0
+            while (true) {
+                val name = if (attempt == 0) "$base.jpg" else "${base}_$attempt.jpg"
+                val existing = contentResolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    arrayOf(MediaStore.Downloads._ID),
+                    "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?",
+                    arrayOf(name, "Download/ceir-scanner/"), null
+                )
+                val taken = existing?.use { it.moveToFirst() } ?: false
+                if (taken) { attempt++; continue }
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(MediaStore.Downloads.MIME_TYPE, "image/jpeg")
+                    put(MediaStore.Downloads.RELATIVE_PATH, "Download/ceir-scanner")
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri: Uri = contentResolver.insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+                ) ?: throw IllegalStateException("MediaStore insert failed")
+                try {
+                    val out = contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("open output failed")
+                    out.use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+                    values.clear()
+                    values.put(MediaStore.Downloads.IS_PENDING, 0)
+                    contentResolver.update(uri, values, null, null)
+                } catch (e: Exception) {
+                    contentResolver.delete(uri, null, null)
+                    throw e
+                }
+                return
+            }
+        } else {
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "ceir-scanner"
+            )
+            if (!dir.exists()) dir.mkdirs()
+            var attempt = 0
+            var file = File(dir, "$base.jpg")
+            while (file.exists()) {
+                attempt++
+                file = File(dir, "${base}_$attempt.jpg")
+            }
+            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        }
+    }
+
+    companion object {
+        private const val SYNC_URL =
+            "https://opensheet.elk.sh/12wdiepfQv8X4kjX3RSfwJvNeVdgYRBmkYDkwMI45WM0/CEIR"
+    }
+}

@@ -1,7 +1,7 @@
 // ============================================================
 // CEIR Checker App — content.js (v106b-based, headless)
 // Turnstile per-action tokens → CEIR API → result HTML overlay
-// Bridge: Android.onResult / onError / onProgress / copyText / goBack / exportJpg / nativeApi
+// Bridge: Android.onResult / onError / onProgress / copyText / goBack / nativeApi
 // ============================================================
 (function () {
 'use strict';
@@ -638,24 +638,9 @@ window.__cxr_copyDiag = function (btn) {
   } catch (e) {}
 };
 window.__cxr_back = function () { try { Android.goBack(); } catch (e) {} };
-window.__cxr_export = function () {
-  try {
-    // Hide the Back / Export JPG buttons for the screenshot, restore afterwards.
-    var rows = document.querySelectorAll('.cxr-row2');
-    for (var i = 0; i < rows.length; i++) rows[i].style.display = 'none';
-    setTimeout(function () {
-      try { Android.exportJpg(); } catch (e) {}
-      setTimeout(function () {
-        for (var j = 0; j < rows.length; j++) rows[j].style.display = '';
-      }, 600);
-    }, 180);
-  } catch (e) {}
-};
-
 function buttonsHtml() {
   return '<div class="cxr-row2">'
     + '<button class="cxr-btn cxr-bd" onclick="__cxr_back()">← Back</button>'
-    + '<button class="cxr-btn cxr-bd" onclick="__cxr_export()">↓ Export JPG</button>'
     + '</div>';
 }
 

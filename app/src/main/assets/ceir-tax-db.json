@@ -1,0 +1,2428 @@
+{
+ "meta": {
+  "source": "https://opensheet.elk.sh/12wdiepfQv8X4kjX3RSfwJvNeVdgYRBmkYDkwMI45WM0/CEIR",
+  "source_sha256": "94d35d19bff5a615c08cb35f3e20fbcc5b0cb39de47fc62dbfabc4ac690ec231",
+  "updated_at": "2026-12-17T16:48:18.664684+00:00",
+  "row_count": 403
+ },
+ "rows": [
+  {
+   "brand": "Redmi",
+   "model": "Redmi 5",
+   "tax_ks": 88830,
+   "tax_raw": "88,830"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 6 Pro",
+   "tax_ks": 125843,
+   "tax_raw": "125,843"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 6A",
+   "tax_ks": 66623,
+   "tax_raw": "66,623"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 7A",
+   "tax_ks": 62921,
+   "tax_raw": "62,921"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 7",
+   "tax_ks": 85129,
+   "tax_raw": "85,129"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 8",
+   "tax_ks": 103635,
+   "tax_raw": "103,635"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 9T",
+   "tax_ks": 118440,
+   "tax_raw": "118,440"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 9A",
+   "tax_ks": 66623,
+   "tax_raw": "66,623"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 9",
+   "tax_ks": 103635,
+   "tax_raw": "103,635"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 10",
+   "tax_ks": 129544,
+   "tax_raw": "129,544"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 10A",
+   "tax_ks": 77726,
+   "tax_raw": "77,726"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 10X 4G",
+   "tax_ks": 118440,
+   "tax_raw": "118,440"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 10X 5G",
+   "tax_ks": 166556,
+   "tax_raw": "166,556"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 12",
+   "tax_ks": 111038,
+   "tax_raw": "111,038"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 12R",
+   "tax_ks": 103635,
+   "tax_raw": "103,635"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 12C",
+   "tax_ks": 74025,
+   "tax_raw": "74,025"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 13C 5G",
+   "tax_ks": 88830,
+   "tax_raw": "88,830"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 13R",
+   "tax_ks": 88830,
+   "tax_raw": "88,830"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 14C (China)",
+   "tax_ks": 74025,
+   "tax_raw": "74,025"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 14C (Global)",
+   "tax_ks": 114739,
+   "tax_raw": "114,739"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 14R",
+   "tax_ks": 114739,
+   "tax_raw": "114,739"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 15 5G",
+   "tax_ks": 122141,
+   "tax_raw": "122,141"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 15",
+   "tax_ks": 111038,
+   "tax_raw": "111,038"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 15C",
+   "tax_ks": 88090,
+   "tax_raw": "88,090"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 15R",
+   "tax_ks": 122141,
+   "tax_raw": "122,141"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi 17 4G",
+   "tax_ks": 125102,
+   "tax_raw": "125,102"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi A1",
+   "tax_ks": 59220,
+   "tax_raw": "59,220"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi A3",
+   "tax_ks": 45155,
+   "tax_raw": "45,155"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi A5",
+   "tax_ks": 85000,
+   "tax_raw": "85,000"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi A7 Pro",
+   "tax_ks": 103635,
+   "tax_raw": "103,635"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi A7",
+   "tax_ks": 443410,
+   "tax_raw": "443,410"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K30 4G",
+   "tax_ks": 170258,
+   "tax_raw": "170,258"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K30 5G",
+   "tax_ks": 210971,
+   "tax_raw": "210,971"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K30 Pro",
+   "tax_ks": 314606,
+   "tax_raw": "314,606"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K30 Ultra",
+   "tax_ks": 284996,
+   "tax_raw": "284,996"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K40S",
+   "tax_ks": 347918,
+   "tax_raw": "347,918"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K50",
+   "tax_ks": 277594,
+   "tax_raw": "277,594"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K60 Ultra",
+   "tax_ks": 266490,
+   "tax_raw": "266,490"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K70",
+   "tax_ks": 116219,
+   "tax_raw": "116,219"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K70 Pro",
+   "tax_ks": 222075,
+   "tax_raw": "222,075"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K70 Ultra",
+   "tax_ks": 266490,
+   "tax_raw": "266,490"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K80",
+   "tax_ks": 255386,
+   "tax_raw": "255,386"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K80 Pro",
+   "tax_ks": 381229,
+   "tax_raw": "381,229"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K80 Ultra",
+   "tax_ks": 303503,
+   "tax_raw": "303,503"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K90",
+   "tax_ks": 333113,
+   "tax_raw": "333,113"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K90 Pro Max",
+   "tax_ks": 410839,
+   "tax_raw": "410,839"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi K100 Pro max",
+   "tax_ks": 407138,
+   "tax_raw": "407,138"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 7",
+   "tax_ks": 111038,
+   "tax_raw": "111,038"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 7 Pro",
+   "tax_ks": 148050,
+   "tax_raw": "148,050"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 8",
+   "tax_ks": 111038,
+   "tax_raw": "111,038"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 8 Pro",
+   "tax_ks": 155453,
+   "tax_raw": "155,453"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 9 4G",
+   "tax_ks": 111038,
+   "tax_raw": "111,038"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 9 5G",
+   "tax_ks": 148050,
+   "tax_raw": "148,050"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 9 Pro",
+   "tax_ks": 185063,
+   "tax_raw": "185,063"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 9S",
+   "tax_ks": 155453,
+   "tax_raw": "155,453"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 10",
+   "tax_ks": 148050,
+   "tax_raw": "148,050"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note10 5G",
+   "tax_ks": 148050,
+   "tax_raw": "148,050"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 11R 5G",
+   "tax_ks": 114739,
+   "tax_raw": "114,739"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 11 5G/4G",
+   "tax_ks": 118440,
+   "tax_raw": "118,440"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 11 Pro",
+   "tax_ks": 185063,
+   "tax_raw": "185,063"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 11E Pro",
+   "tax_ks": 196166,
+   "tax_raw": "196,166"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 11T Pro",
+   "tax_ks": 185063,
+   "tax_raw": "185,063"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 12R",
+   "tax_ks": 103635,
+   "tax_raw": "103,635"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 12  4G/5G(China)",
+   "tax_ks": 133245,
+   "tax_raw": "133,245"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 12 Pro 4G",
+   "tax_ks": 185063,
+   "tax_raw": "185,063"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 12 Pro",
+   "tax_ks": 222075,
+   "tax_raw": "222,075"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 12 Pro Plus",
+   "tax_ks": 281295,
+   "tax_raw": "281,295"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 12T Pro",
+   "tax_ks": 166556,
+   "tax_raw": "166,556"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 12 Turbo",
+   "tax_ks": 214673,
+   "tax_raw": "214,673"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 13R",
+   "tax_ks": 111038,
+   "tax_raw": "111,038"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 13 (China)",
+   "tax_ks": 214673,
+   "tax_raw": "214,673"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 13 4G",
+   "tax_ks": 93272,
+   "tax_raw": "93,272"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 13 5G",
+   "tax_ks": 211600,
+   "tax_raw": "211,600"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 13 Pro",
+   "tax_ks": 135466,
+   "tax_raw": "135,466"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 13 Pro Plus",
+   "tax_ks": 192465,
+   "tax_raw": "192,465"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 14 5G",
+   "tax_ks": 125843,
+   "tax_raw": "125,843"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 14 Pro",
+   "tax_ks": 148050,
+   "tax_raw": "148,050"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 14 Pro Plus",
+   "tax_ks": 199868,
+   "tax_raw": "199,868"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 15 5G (China)",
+   "tax_ks": 155453,
+   "tax_raw": "155,453"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 15 4G",
+   "tax_ks": 333113,
+   "tax_raw": "333,113"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note15",
+   "tax_ks": 155453,
+   "tax_raw": "155,453"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 15 Pro",
+   "tax_ks": 207270,
+   "tax_raw": "207,270"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 15 Pro Plus",
+   "tax_ks": 244283,
+   "tax_raw": "244,283"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 17",
+   "tax_ks": 913300,
+   "tax_raw": "913300Ks"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Note 17 pro (China)",
+   "tax_ks": 207270,
+   "tax_raw": "207,270"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Turbo 3",
+   "tax_ks": 207270,
+   "tax_raw": "207,270"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Turbo 4",
+   "tax_ks": 207270,
+   "tax_raw": "207,270"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Turbo 4 Pro",
+   "tax_ks": 259088,
+   "tax_raw": "259,088"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Turbo 5",
+   "tax_ks": 236880,
+   "tax_raw": "236,880"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Turbo 5 Pro",
+   "tax_ks": 310905,
+   "tax_raw": "310,905"
+  },
+  {
+   "brand": "Redmi",
+   "model": "Redmi Turbo 5 Max",
+   "tax_ks": 310905,
+   "tax_raw": "310,905"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "POCO C65",
+   "tax_ks": 88830,
+   "tax_raw": "88,830"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 11T Pro",
+   "tax_ks": 518175,
+   "tax_raw": "518,175"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 12 Pro",
+   "tax_ks": 555188,
+   "tax_raw": "555,188"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 12S PRO",
+   "tax_ks": 518175,
+   "tax_raw": "518,175"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 13",
+   "tax_ks": 444150,
+   "tax_raw": "444,150"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 13 Pro",
+   "tax_ks": 666225,
+   "tax_raw": "666,225"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 14",
+   "tax_ks": 444150,
+   "tax_raw": "444,150"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 14T",
+   "tax_ks": 481163,
+   "tax_raw": "481,163"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 14 Pro",
+   "tax_ks": 629213,
+   "tax_raw": "629,213"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 14 Ultra",
+   "tax_ks": 1036350,
+   "tax_raw": "1,036,350"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 15",
+   "tax_ks": 466358,
+   "tax_raw": "466,358"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 15T",
+   "tax_ks": 481163,
+   "tax_raw": "481,163"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 15 Pro",
+   "tax_ks": 629213,
+   "tax_raw": "629,213"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 15T Pro",
+   "tax_ks": 629213,
+   "tax_raw": "629,213"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 15 Ultra",
+   "tax_ks": 814275,
+   "tax_raw": "814,275"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 17",
+   "tax_ks": 518175,
+   "tax_raw": "518,175"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 17 Pro",
+   "tax_ks": 629213,
+   "tax_raw": "629,213"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 17 Pro Max",
+   "tax_ks": 740250,
+   "tax_raw": "740,250"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi 17 Ultra",
+   "tax_ks": 888300,
+   "tax_raw": "888,300"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi Civi 1",
+   "tax_ks": 296100,
+   "tax_raw": "296,100"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi Civi 1s",
+   "tax_ks": 296100,
+   "tax_raw": "296,100"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi Civi 2",
+   "tax_ks": 259088,
+   "tax_raw": "259,088"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi Civi 3",
+   "tax_ks": 259088,
+   "tax_raw": "259,088"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi Civi 3",
+   "tax_ks": 310905,
+   "tax_raw": "310,905"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi Civi 4 Pro",
+   "tax_ks": 303503,
+   "tax_raw": "303,503"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi Civi 5 Pro",
+   "tax_ks": 296100,
+   "tax_raw": "296,100"
+  },
+  {
+   "brand": "Xiaomi",
+   "model": "Xiaomi Mi Max I",
+   "tax_ks": 170258,
+   "tax_raw": "170,258"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y31 5G",
+   "tax_ks": 139167,
+   "tax_raw": "139,167"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo S17",
+   "tax_ks": 256880,
+   "tax_raw": "256,880"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo S18",
+   "tax_ks": 220595,
+   "tax_raw": "220,595"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo S50 Pro Mini",
+   "tax_ks": 481163,
+   "tax_raw": "481,163"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo V5 ( 1601 )",
+   "tax_ks": 80687,
+   "tax_raw": "80,687"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo V21 5G (V2050)",
+   "tax_ks": 175439,
+   "tax_raw": "175,439"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo V40",
+   "tax_ks": 256127,
+   "tax_raw": "256,127"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo V50 Lite",
+   "tax_ks": 228737,
+   "tax_raw": "228,737"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo V60 lite",
+   "tax_ks": 147310,
+   "tax_raw": "147,310"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo V60",
+   "tax_ks": 327191,
+   "tax_raw": "327,191"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo V70",
+   "tax_ks": 333113,
+   "tax_raw": "333,113"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo V70 FE",
+   "tax_ks": 335000,
+   "tax_raw": "335,000"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo X100 pro (V2324A)",
+   "tax_ks": 481903,
+   "tax_raw": "481,903"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo X200 FE",
+   "tax_ks": null,
+   "tax_raw": ""
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo X200 Pro Mini",
+   "tax_ks": 457475,
+   "tax_raw": "457,475"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo X300 Ultra",
+   "tax_ks": 853788,
+   "tax_raw": "853,788"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo X300 Pro",
+   "tax_ks": 964085,
+   "tax_raw": "964,085"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y3S",
+   "tax_ks": 81428,
+   "tax_raw": "81,428"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y05",
+   "tax_ks": 99934,
+   "tax_raw": "99,934"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y10T",
+   "tax_ks": 102155,
+   "tax_raw": "102,155"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y11 (1906)",
+   "tax_ks": 69584,
+   "tax_raw": "69,584"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y11d (V2555)",
+   "tax_ks": 95331,
+   "tax_raw": "95,331"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y15S",
+   "tax_ks": 102155,
+   "tax_raw": "102,155"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y19s  4G (V2419)",
+   "tax_ks": 126583,
+   "tax_raw": "126,583"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y21d",
+   "tax_ks": 214673,
+   "tax_raw": "214,673"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y28",
+   "tax_ks": 118440,
+   "tax_raw": "118,440"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y31",
+   "tax_ks": 81428,
+   "tax_raw": "81,428"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y33s",
+   "tax_ks": 116960,
+   "tax_raw": "116,960"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y35",
+   "tax_ks": 188024,
+   "tax_raw": "188,024"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y36",
+   "tax_ks": 96233,
+   "tax_raw": "96,233"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y37",
+   "tax_ks": 188024,
+   "tax_raw": "188,024"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y39 5G",
+   "tax_ks": 138427,
+   "tax_raw": "138,427"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y78 Plus",
+   "tax_ks": 147310,
+   "tax_raw": "147,310"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y93 (V1818A)",
+   "tax_ks": 94752,
+   "tax_raw": "94,752"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y200",
+   "tax_ks": 179881,
+   "tax_raw": "179,881"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y200T 5G",
+   "tax_ks": 105856,
+   "tax_raw": "105,856"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y500",
+   "tax_ks": 191725,
+   "tax_raw": "191,725"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo V40 lite",
+   "tax_ks": 245023,
+   "tax_raw": "245,023"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y16",
+   "tax_ks": 76986,
+   "tax_raw": "76,986"
+  },
+  {
+   "brand": "Vivo",
+   "model": "Vivo Y70s",
+   "tax_ks": 236880,
+   "tax_raw": "236,880"
+  },
+  {
+   "brand": "Vivo",
+   "model": "V29",
+   "tax_ks": 185803,
+   "tax_raw": "185,803"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A2 Pro",
+   "tax_ks": 185063,
+   "tax_raw": "185,063"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A2x",
+   "tax_ks": 111038,
+   "tax_raw": "111,038"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A3",
+   "tax_ks": 185063,
+   "tax_raw": "185,063"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A3S ( CPH1853 )",
+   "tax_ks": 114739,
+   "tax_raw": "114,739"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A3 Pro",
+   "tax_ks": 203569,
+   "tax_raw": "203,569"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A3x",
+   "tax_ks": 122141,
+   "tax_raw": "122,141"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A5 5G",
+   "tax_ks": 196907,
+   "tax_raw": "196,907"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A5 Pro",
+   "tax_ks": 233919,
+   "tax_raw": "233,919"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A5 2020 ( CPH1931 )",
+   "tax_ks": 133245,
+   "tax_raw": "133,245"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A5x",
+   "tax_ks": 95492,
+   "tax_raw": "95,492"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A6 4G",
+   "tax_ks": 177660,
+   "tax_raw": "177,660"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A6C",
+   "tax_ks": 122141,
+   "tax_raw": "122,141"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A6 Pro 5G",
+   "tax_ks": 227556,
+   "tax_raw": "227,556"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A6X",
+   "tax_ks": 122141,
+   "tax_raw": "122,141"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A6i",
+   "tax_ks": 155453,
+   "tax_raw": "155,453"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A8",
+   "tax_ks": 125843,
+   "tax_raw": "125,843"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A9 2020",
+   "tax_ks": 177660,
+   "tax_raw": "177,660"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A11",
+   "tax_ks": 177660,
+   "tax_raw": "177,660"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A11i",
+   "tax_ks": 177660,
+   "tax_raw": "177,660"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A12 ( CPH2083 )",
+   "tax_ks": 118440,
+   "tax_raw": "118,440"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A15S",
+   "tax_ks": 114739,
+   "tax_raw": "114,739"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A17",
+   "tax_ks": 55519,
+   "tax_raw": "55,519"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A17K",
+   "tax_ks": 51818,
+   "tax_raw": "51,818"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A18",
+   "tax_ks": 96223,
+   "tax_raw": "96,223"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A31",
+   "tax_ks": 71064,
+   "tax_raw": "71,064"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A32",
+   "tax_ks": 129544,
+   "tax_raw": "129,544"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A35",
+   "tax_ks": 136946,
+   "tax_raw": "136,946"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A36",
+   "tax_ks": 185063,
+   "tax_raw": "185,063"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A38",
+   "tax_ks": 118440,
+   "tax_raw": "118,440"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A53",
+   "tax_ks": 166556,
+   "tax_raw": "166,556"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A54 (CPH2239)",
+   "tax_ks": 78467,
+   "tax_raw": "78,467"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A55 5G",
+   "tax_ks": 181361,
+   "tax_raw": "181,361"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A57 4G",
+   "tax_ks": 118440,
+   "tax_raw": "118,440"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A57",
+   "tax_ks": 173959,
+   "tax_raw": "173,959"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A58",
+   "tax_ks": 851288,
+   "tax_raw": "851,288"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A60",
+   "tax_ks": 144349,
+   "tax_raw": "144,349"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A72 5G",
+   "tax_ks": 199868,
+   "tax_raw": "199,868"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A77S",
+   "tax_ks": 56259,
+   "tax_raw": "56,259"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A79 5G",
+   "tax_ks": 170258,
+   "tax_raw": "170,258"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A83 2018",
+   "tax_ks": 148050,
+   "tax_raw": "148,050"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A92S",
+   "tax_ks": 229478,
+   "tax_raw": "229,478"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo A92",
+   "tax_ks": 203569,
+   "tax_raw": "203,569"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo K9X",
+   "tax_ks": 155453,
+   "tax_raw": "155,453"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo K13 Turbo",
+   "tax_ks": 333113,
+   "tax_raw": "333,113"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo K13 Turbo 5G",
+   "tax_ks": 259088,
+   "tax_raw": "259,088"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 6 5G ( CPH2251 )",
+   "tax_ks": 325710,
+   "tax_raw": "325,710"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 8T 5G (CPH2505)",
+   "tax_ks": 266490,
+   "tax_raw": "266,490"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 9",
+   "tax_ks": 259088,
+   "tax_raw": "259,088"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 10",
+   "tax_ks": 259088,
+   "tax_raw": "259,088"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 11",
+   "tax_ks": 259088,
+   "tax_raw": "259,088"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 12F",
+   "tax_ks": 222075,
+   "tax_raw": "222,075"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 13 ( CPH2689 )",
+   "tax_ks": 337554,
+   "tax_raw": "337,554"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 13 pro ( PKK110 )",
+   "tax_ks": 591460,
+   "tax_raw": "591,460"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 14F 5G ( CPH2743 )",
+   "tax_ks": 236880,
+   "tax_raw": "236,880"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 14 ( CPH2737 )",
+   "tax_ks": 281295,
+   "tax_raw": "281,295"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 15F",
+   "tax_ks": 333113,
+   "tax_raw": "333,113"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 15C",
+   "tax_ks": 407138,
+   "tax_raw": "407,138"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo Reno 15C",
+   "tax_ks": 310905,
+   "tax_raw": "310,905"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo F7",
+   "tax_ks": 244283,
+   "tax_raw": "244,283"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Oppo F11 Pro (CPH1969)",
+   "tax_ks": 259088,
+   "tax_raw": "259,088"
+  },
+  {
+   "brand": "Oppo",
+   "model": "Reno 12 Pro 5G (CPH2629)",
+   "tax_ks": 502630,
+   "tax_raw": "502,630"
+  },
+  {
+   "brand": "Realme",
+   "model": "Realme 8 (RMX3080)",
+   "tax_ks": 148050,
+   "tax_raw": "148,050"
+  },
+  {
+   "brand": "Realme",
+   "model": "Realme 11 4G ( RMX3636 )",
+   "tax_ks": 170258,
+   "tax_raw": "170,258"
+  },
+  {
+   "brand": "Realme",
+   "model": "Realme C33",
+   "tax_ks": 39233,
+   "tax_raw": "39,233"
+  },
+  {
+   "brand": "Realme",
+   "model": "Realme C51 ( RMX3830 )",
+   "tax_ks": 96233,
+   "tax_raw": "96,233"
+  },
+  {
+   "brand": "Realme",
+   "model": "Realme C63",
+   "tax_ks": 107336,
+   "tax_raw": "107,336"
+  },
+  {
+   "brand": "Realme",
+   "model": "Realme C71",
+   "tax_ks": 81428,
+   "tax_raw": "81,428"
+  },
+  {
+   "brand": "One Plus",
+   "model": "One  Plus Ace 2/11R",
+   "tax_ks": 285737,
+   "tax_raw": "285,737"
+  },
+  {
+   "brand": "One Plus",
+   "model": "One  Plus Ace 2V/Nord3",
+   "tax_ks": 220595,
+   "tax_raw": "220,595"
+  },
+  {
+   "brand": "One Plus",
+   "model": "One  Plus Ace 3V",
+   "tax_ks": 196166,
+   "tax_raw": "196,166"
+  },
+  {
+   "brand": "One Plus",
+   "model": "One  Plus Ace 3/12R",
+   "tax_ks": 253166,
+   "tax_raw": "253,166"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor 400 Lite",
+   "tax_ks": 206530,
+   "tax_raw": "206,530"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor 400 Pro",
+   "tax_ks": 480422,
+   "tax_raw": "480,422"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor 500 Pro",
+   "tax_ks": 554447,
+   "tax_raw": "554,447"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor 600 ( VKJ-NX9 )",
+   "tax_ks": 366424,
+   "tax_raw": "366,424"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor 600 Pro (VKP-NX9)",
+   "tax_ks": 703238,
+   "tax_raw": "703,238"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor Magic 8 Pro (BKQ-N49)",
+   "tax_ks": 739510,
+   "tax_raw": "739,510"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor Magic V5",
+   "tax_ks": 983000,
+   "tax_raw": "983,000"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor X9c",
+   "tax_ks": 221335,
+   "tax_raw": "221,335"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor X9D",
+   "tax_ks": 310165,
+   "tax_raw": "310,165"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor X40",
+   "tax_ks": 154712,
+   "tax_raw": "154,712"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor T10",
+   "tax_ks": 110297,
+   "tax_raw": "110,297"
+  },
+  {
+   "brand": "Honor",
+   "model": "Honor H50I+",
+   "tax_ks": 162855,
+   "tax_raw": "162,855"
+  },
+  {
+   "brand": "Huawei",
+   "model": "Huawei C3 Tablet",
+   "tax_ks": 74025,
+   "tax_raw": "74,025"
+  },
+  {
+   "brand": "Huawei",
+   "model": "Huawei Nova 3i (INE-LX2)",
+   "tax_ks": 222075,
+   "tax_raw": "222,075"
+  },
+  {
+   "brand": "Huawei",
+   "model": "Huawei Nova 8i",
+   "tax_ks": 229478,
+   "tax_raw": "229,478"
+  },
+  {
+   "brand": "Huawei",
+   "model": "Huawei Nova 14 ( TLR-AL00 )",
+   "tax_ks": 310905,
+   "tax_raw": "310,905"
+  },
+  {
+   "brand": "Huawei",
+   "model": "Huawei P50 Pro",
+   "tax_ks": 740250,
+   "tax_raw": "740,250"
+  },
+  {
+   "brand": "Huawei",
+   "model": "Huawei Pura 80 Ultra",
+   "tax_ks": 1021545,
+   "tax_raw": "1,021,545"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A04e (SM-A042F)",
+   "tax_ks": 65142,
+   "tax_raw": "65,142"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A07",
+   "tax_ks": 81428,
+   "tax_raw": "81,428"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A12 (SM-A125F)",
+   "tax_ks": 115479,
+   "tax_raw": "115,479"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A17 4G",
+   "tax_ks": 125843,
+   "tax_raw": "125,843"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A20 (SM-A205F)",
+   "tax_ks": 140648,
+   "tax_raw": "140,648"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A21S ( SM-A217F )",
+   "tax_ks": 162855,
+   "tax_raw": "162,855"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A22 5G (SM-A226B)",
+   "tax_ks": 165076,
+   "tax_raw": "165,076"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A23",
+   "tax_ks": 162115,
+   "tax_raw": "162,115"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A30S(SM-A307FN)",
+   "tax_ks": 177660,
+   "tax_raw": "177,660"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A31 (SM-A315F)",
+   "tax_ks": 214673,
+   "tax_raw": "214,673"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A32",
+   "tax_ks": 185000,
+   "tax_raw": "185,000"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A33 5G ( SM-A336E )",
+   "tax_ks": 259088,
+   "tax_raw": "259,088"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A34 5G ( SM-A346E)",
+   "tax_ks": 223556,
+   "tax_raw": "223,556"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A53 5G",
+   "tax_ks": 302762,
+   "tax_raw": "302,762"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung A56 5G esim (SM-A566B)",
+   "tax_ks": 333113,
+   "tax_raw": "333,113"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung M15 5G",
+   "tax_ks": 118440,
+   "tax_raw": "118,440"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung Note 20 Ultra",
+   "tax_ks": 961585,
+   "tax_raw": "961,585"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S7 Edge",
+   "tax_ks": 577395,
+   "tax_raw": "577,395"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S8 (SM-G950F)",
+   "tax_ks": 532980,
+   "tax_raw": "532,980"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S20 Ultra",
+   "tax_ks": 1035610,
+   "tax_raw": "1,035,610"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S22 Ultra",
+   "tax_ks": 1044493,
+   "tax_raw": "1,044,493"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S23 Ultra",
+   "tax_ks": 925313,
+   "tax_raw": "925,313"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S23 (SM-S911B)",
+   "tax_ks": 591460,
+   "tax_raw": "591,460"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S24+",
+   "tax_ks": 626252,
+   "tax_raw": "626,252"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S24 FE ( SM-S721U )",
+   "tax_ks": 481163,
+   "tax_raw": "481,163"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S24 Ultra",
+   "tax_ks": 830561,
+   "tax_raw": "830,561"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S25 Ultra",
+   "tax_ks": 919391,
+   "tax_raw": "919,391"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S25",
+   "tax_ks": 195426,
+   "tax_raw": "195,426"
+  },
+  {
+   "brand": "Samsung",
+   "model": "Samsung S26 Ultra",
+   "tax_ks": 991935,
+   "tax_raw": "991,935"
+  },
+  {
+   "brand": "Samsung",
+   "model": "A 07",
+   "tax_ks": 96233,
+   "tax_raw": "96,233"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 5SE",
+   "tax_ks": 189504,
+   "tax_raw": "189,504"
+  },
+  {
+   "brand": "Apple",
+   "model": "iphone 6",
+   "tax_ks": 131765,
+   "tax_raw": "131,765"
+  },
+  {
+   "brand": "Apple",
+   "model": "iphone 7",
+   "tax_ks": 144349,
+   "tax_raw": "144,349"
+  },
+  {
+   "brand": "Apple",
+   "model": "iphone 11 pro max",
+   "tax_ks": 276113,
+   "tax_raw": "276,113"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 11",
+   "tax_ks": 348197,
+   "tax_raw": "348,197"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 12",
+   "tax_ks": 212452,
+   "tax_raw": "212,452"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 12 Pro",
+   "tax_ks": 574434,
+   "tax_raw": "574,434"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 12 Pro Max",
+   "tax_ks": 276113,
+   "tax_raw": "276,113"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 13",
+   "tax_ks": 302762,
+   "tax_raw": "302,762"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 13 Pro",
+   "tax_ks": 592200,
+   "tax_raw": "592,200"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 13 Pro Max",
+   "tax_ks": 222815,
+   "tax_raw": "222,815"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 14",
+   "tax_ks": 392333,
+   "tax_raw": "392,333"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 14 Plus",
+   "tax_ks": 309704,
+   "tax_raw": "309,704"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 14 Pro",
+   "tax_ks": 815015,
+   "tax_raw": "815,015"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 14 Pro Max",
+   "tax_ks": 288698,
+   "tax_raw": "288,698"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 15",
+   "tax_ks": 583317,
+   "tax_raw": "583,317"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 15 Plus",
+   "tax_ks": 871274,
+   "tax_raw": "871,274"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 15 Pro",
+   "tax_ks": 764678,
+   "tax_raw": "764,678"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 15 Pro Max",
+   "tax_ks": 823898,
+   "tax_raw": "823,898"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 16",
+   "tax_ks": 665485,
+   "tax_raw": "665,485"
+  },
+  {
+   "brand": "Apple",
+   "model": "iphone 16 plus",
+   "tax_ks": 739510,
+   "tax_raw": "739,510"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 16 Pro",
+   "tax_ks": 813535,
+   "tax_raw": "813,535"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 16 Pro Max",
+   "tax_ks": 1037090,
+   "tax_raw": "1,037,090"
+  },
+  {
+   "brand": "Apple",
+   "model": "iphone 17e (A3634)",
+   "tax_ks": 517435,
+   "tax_raw": "517,435"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 17",
+   "tax_ks": 665485,
+   "tax_raw": "665,485"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 17 Pro",
+   "tax_ks": 887560,
+   "tax_raw": "887,560"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 17 Pro Max (A3526)",
+   "tax_ks": 887560,
+   "tax_raw": "887,560"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 18 Pro",
+   "tax_ks": 1310983,
+   "tax_raw": "1310983"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone 18 Pro Max",
+   "tax_ks": 1357619,
+   "tax_raw": "1357619"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone Air",
+   "tax_ks": 813535,
+   "tax_raw": "813535"
+  },
+  {
+   "brand": "Apple",
+   "model": "iPhone X",
+   "tax_ks": 386411,
+   "tax_raw": "386,411"
+  },
+  {
+   "brand": "Apple",
+   "model": "iphone xs max (A2104)",
+   "tax_ks": 276113,
+   "tax_raw": "276,113"
+  },
+  {
+   "brand": "Apple",
+   "model": "iphone Duo ( A3447,A3719 )",
+   "tax_ks": 1715900,
+   "tax_raw": "1,715,900"
+  },
+  {
+   "brand": "Apple",
+   "model": "iphone XR ( A2105 )",
+   "tax_ks": 145829,
+   "tax_raw": "145,829"
+  },
+  {
+   "brand": "Google",
+   "model": "Pixel 8 Pro",
+   "tax_ks": 290918,
+   "tax_raw": "290918"
+  },
+  {
+   "brand": "Google",
+   "model": "Pixel 9 ( G2YBB )",
+   "tax_ks": 262049,
+   "tax_raw": "262049"
+  },
+  {
+   "brand": "Google",
+   "model": "Pixel 10 Pro XL",
+   "tax_ks": 887560,
+   "tax_raw": "887560"
+  },
+  {
+   "brand": "Google",
+   "model": "Pixel 10 ( GLBWO )",
+   "tax_ks": 591460,
+   "tax_raw": "591460"
+  },
+  {
+   "brand": "Google",
+   "model": "Pixel 10 Pro",
+   "tax_ks": 815000,
+   "tax_raw": "815000"
+  },
+  {
+   "brand": "Google",
+   "model": "Pixel 11 Pro XL",
+   "tax_ks": 961585,
+   "tax_raw": "961585"
+  },
+  {
+   "brand": "itel",
+   "model": "itel S23",
+   "tax_ks": 29610,
+   "tax_raw": "29610"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Pop 5 Lite (BD4)",
+   "tax_ks": 70324,
+   "tax_raw": "70324"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Spark 6 Go",
+   "tax_ks": 55000,
+   "tax_raw": "55000"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Spark 20 Pro",
+   "tax_ks": 135500,
+   "tax_raw": "135500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Spark Go 2020 ( KE5 )",
+   "tax_ks": 159154,
+   "tax_raw": "159154"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Spark Go 2024 , Pop 8 ( BG6 )",
+   "tax_ks": 62921,
+   "tax_raw": "62921"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Spark Go Plus / Spark 4 lite ( BB4K )",
+   "tax_ks": 99934,
+   "tax_raw": "99934"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POP 4",
+   "tax_ks": 42500,
+   "tax_raw": "42500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POP 5",
+   "tax_ks": 46800,
+   "tax_raw": "46800"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POP 5 LTE",
+   "tax_ks": 49500,
+   "tax_raw": "49500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POP 6",
+   "tax_ks": 54200,
+   "tax_raw": "54200"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POP 6 Pro",
+   "tax_ks": 58500,
+   "tax_raw": "58500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark Go 2021",
+   "tax_ks": 52500,
+   "tax_raw": "52500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark Go 2022",
+   "tax_ks": 56800,
+   "tax_raw": "56800"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark Go 2023",
+   "tax_ks": 61200,
+   "tax_raw": "61200"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 5",
+   "tax_ks": 58400,
+   "tax_raw": "58400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 6",
+   "tax_ks": 64500,
+   "tax_raw": "64500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 7",
+   "tax_ks": 68200,
+   "tax_raw": "68200"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 7 Pro",
+   "tax_ks": 78500,
+   "tax_raw": "78500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 8",
+   "tax_ks": 74000,
+   "tax_raw": "74000"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 8C",
+   "tax_ks": 71500,
+   "tax_raw": "71500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 8P",
+   "tax_ks": 82400,
+   "tax_raw": "82400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 9",
+   "tax_ks": 79500,
+   "tax_raw": "79500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 9 Pro",
+   "tax_ks": 88600,
+   "tax_raw": "88600"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 2",
+   "tax_ks": 98500,
+   "tax_raw": "98500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 3",
+   "tax_ks": 112400,
+   "tax_raw": "112400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 4",
+   "tax_ks": 128500,
+   "tax_raw": "128500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 4 Pro",
+   "tax_ks": 142000,
+   "tax_raw": "142000"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA Neo",
+   "tax_ks": 86500,
+   "tax_raw": "86500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA Neo 2",
+   "tax_ks": 96400,
+   "tax_raw": "96400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA Neo 3",
+   "tax_ks": 115000,
+   "tax_raw": "115000"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 15",
+   "tax_ks": 84500,
+   "tax_raw": "84500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 16",
+   "tax_ks": 95200,
+   "tax_raw": "95200"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 17",
+   "tax_ks": 105400,
+   "tax_raw": "105400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 17 Pro",
+   "tax_ks": 124800,
+   "tax_raw": "124800"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 18",
+   "tax_ks": 118500,
+   "tax_raw": "118500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 18P",
+   "tax_ks": 134600,
+   "tax_raw": "134600"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 18 Premier",
+   "tax_ks": 158400,
+   "tax_raw": "158400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 19",
+   "tax_ks": 128200,
+   "tax_raw": "128200"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 19 Neo",
+   "tax_ks": 122500,
+   "tax_raw": "122500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 19 Pro",
+   "tax_ks": 148600,
+   "tax_raw": "148600"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Phantom X",
+   "tax_ks": 245000,
+   "tax_raw": "245000"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark Go 2025",
+   "tax_ks": 72260,
+   "tax_raw": "72260"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark Go 1",
+   "tax_ks": 75450,
+   "tax_raw": "75450"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark Go 2",
+   "tax_ks": 78900,
+   "tax_raw": "78900"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark Go 3",
+   "tax_ks": 82350,
+   "tax_raw": "82350"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 10",
+   "tax_ks": 85250,
+   "tax_raw": "85250"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 10 Pro",
+   "tax_ks": 115450,
+   "tax_raw": "115450"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 20",
+   "tax_ks": 118500,
+   "tax_raw": "118500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 20C",
+   "tax_ks": 102400,
+   "tax_raw": "102400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 20 Pro+",
+   "tax_ks": 158200,
+   "tax_raw": "158200"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 30",
+   "tax_ks": 142500,
+   "tax_raw": "142500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 30 Pro",
+   "tax_ks": 172400,
+   "tax_raw": "172400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 40C",
+   "tax_ks": 126800,
+   "tax_raw": "126800"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 40 Pro",
+   "tax_ks": 185500,
+   "tax_raw": "185500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark 40 Pro+",
+   "tax_ks": 215600,
+   "tax_raw": "215600"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Spark Slim",
+   "tax_ks": 165000,
+   "tax_raw": "165000"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POP 7",
+   "tax_ks": 62500,
+   "tax_raw": "62500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POP 9",
+   "tax_ks": 74200,
+   "tax_raw": "74200"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 5",
+   "tax_ks": 145250,
+   "tax_raw": "145250"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 5 Pro",
+   "tax_ks": 172500,
+   "tax_raw": "172500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 6",
+   "tax_ks": 182400,
+   "tax_raw": "182400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 6 Pro 5G",
+   "tax_ks": 218600,
+   "tax_raw": "218600"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 6 Neo",
+   "tax_ks": 155500,
+   "tax_raw": "155500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 7",
+   "tax_ks": 210400,
+   "tax_raw": "210400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 7 Ultra",
+   "tax_ks": 258200,
+   "tax_raw": "258200"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 8",
+   "tax_ks": 225600,
+   "tax_raw": "225600"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA 8 Pro 5G",
+   "tax_ks": 272500,
+   "tax_raw": "272500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno POVA Slim",
+   "tax_ks": 205400,
+   "tax_raw": "205400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 20",
+   "tax_ks": 158000,
+   "tax_raw": "158000"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 20 Pro",
+   "tax_ks": 188400,
+   "tax_raw": "188400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 20 Premier",
+   "tax_ks": 265500,
+   "tax_raw": "265500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 30",
+   "tax_ks": 192500,
+   "tax_raw": "192500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 30 Pro 5G",
+   "tax_ks": 275400,
+   "tax_raw": "275400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 30 Premier",
+   "tax_ks": 335600,
+   "tax_raw": "335600"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 40",
+   "tax_ks": 215800,
+   "tax_raw": "215800"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Camon 40 Pro",
+   "tax_ks": 285400,
+   "tax_raw": "285400"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Phantom X2 Pro",
+   "tax_ks": 398500,
+   "tax_raw": "398500"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Phantom V Fold",
+   "tax_ks": 524000,
+   "tax_raw": "524000"
+  },
+  {
+   "brand": "Tecno",
+   "model": "Tecno Phantom V Flip 2",
+   "tax_ks": 412500,
+   "tax_raw": "412500"
+  },
+  {
+   "brand": "Keypad",
+   "model": "KZG K300",
+   "tax_ks": 20727,
+   "tax_raw": "20727"
+  },
+  {
+   "brand": "Infinix",
+   "model": "Infinix smart 20 (X6840)",
+   "tax_ks": 77726,
+   "tax_raw": "77726"
+  },
+  {
+   "brand": "Infinix",
+   "model": "Infinix Hot 30",
+   "tax_ks": 129544,
+   "tax_raw": "129544"
+  },
+  {
+   "brand": "Infinix",
+   "model": "Infinix Note 30",
+   "tax_ks": 133245,
+   "tax_raw": "133245"
+  },
+  {
+   "brand": "POCO",
+   "model": "poco X7 Pro",
+   "tax_ks": 196166,
+   "tax_raw": "196166"
+  }
+ ]
+}

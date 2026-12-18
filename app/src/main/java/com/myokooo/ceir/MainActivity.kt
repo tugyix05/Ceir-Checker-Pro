@@ -3,11 +3,8 @@ package com.myokooo.ceir
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -42,7 +39,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -372,44 +368,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun exportWebViewToJpg() {
-        try {
-            if (webView.width <= 0 || webView.height <= 0) return
-            val bitmap = Bitmap.createBitmap(webView.width, webView.height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            webView.draw(canvas)
-
-            lifecycleScope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    try {
-                        val dir = File(
-                            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                            "ceir jpg"
-                        )
-                        if (!dir.exists()) dir.mkdirs()
-                        val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-                        val file = File(dir, "ceir_$ts.jpg")
-                        FileOutputStream(file).use { fos ->
-                            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, fos)
-                        }
-                        true
-                    } catch (e: Exception) {
-                        Log.e("CEIR", "exportJpg error", e)
-                        false
-                    }
-                }
-                Toast.makeText(
-                    this@MainActivity,
-                    if (ok) "JPG သိမ်းပြီး — Downloads/ceir jpg/" else "Export Fail",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        } catch (e: Exception) {
-            Log.e("CEIR", "exportWebViewToJpg error", e)
-            Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_LONG).show()
-        }
-    }
-
     private fun saveToDatabase(json: String) {
         val obj = JSONObject(json)
         val device = obj.getJSONObject("deviceInfo")
@@ -632,10 +590,6 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread { goBackToScanner() }
         }
 
-        @JavascriptInterface
-        fun exportJpg() {
-            runOnUiThread { exportWebViewToJpg() }
-        }
     }
 
     override fun onDestroy() {

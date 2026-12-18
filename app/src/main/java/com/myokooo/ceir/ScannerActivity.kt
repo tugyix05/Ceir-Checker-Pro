@@ -54,6 +54,7 @@ class ScannerActivity : AppCompatActivity() {
     private lateinit var startBtn: Button
     private lateinit var historyBtn: Button
     private lateinit var resetBtn: Button
+    private lateinit var taxBtn: Button
     private lateinit var checkCeirBtn: Button
     private lateinit var liveIndicator: LinearLayout
     private lateinit var cameraOffPlaceholder: FrameLayout
@@ -101,6 +102,7 @@ class ScannerActivity : AppCompatActivity() {
             startBtn = findViewById(R.id.startBtn)
             historyBtn = findViewById(R.id.historyBtn)
             resetBtn = findViewById(R.id.resetBtn)
+            taxBtn = findViewById(R.id.taxBtn)
             checkCeirBtn = findViewById(R.id.checkCeirBtn)
             liveIndicator = findViewById(R.id.liveIndicator)
             cameraOffPlaceholder = findViewById(R.id.cameraOffPlaceholder)
@@ -157,6 +159,10 @@ class ScannerActivity : AppCompatActivity() {
             }
 
             resetBtn.setOnClickListener { resetAll() }
+
+            taxBtn.setOnClickListener {
+                startActivity(Intent(this, TaxActivity::class.java))
+            }
 
             // Copy both — Item 10: MUST follow slot order (assignSlots), never
             // detection order. IMEI 2 detected first is still copied as IMEI 2.

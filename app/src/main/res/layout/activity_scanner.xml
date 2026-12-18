@@ -344,7 +344,7 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="4dp"
             android:text="🕘 History"
             android:textColor="#A1A1AA"
             android:textSize="14sp"
@@ -356,10 +356,24 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:text="↺ Reset"
             android:textColor="#A1A1AA"
             android:textSize="14sp"
+            android:background="@drawable/bg_btn_ghost"
+            android:stateListAnimator="@null" />
+
+        <Button
+            android:id="@+id/taxBtn"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:text="Tax"
+            android:textColor="#FFC400"
+            android:textSize="14sp"
+            android:textStyle="bold"
             android:background="@drawable/bg_btn_ghost"
             android:stateListAnimator="@null" />
     </LinearLayout>
