@@ -115,6 +115,36 @@ check("missing count wording", "Model အရေအတွက် မသိရသ�
 check("MediaStore route", "MediaStore.Downloads" in tax and "IS_PENDING" in tax)
 check("no purple", "purple" not in tax.lower() and "#800080" not in tax)
 
+
+# Phone field fix 2026-12-18: empty query = recent searches only,
+# never the full device list. Planted old behaviour must FAIL.
+check("empty query not full list", "if (q.isEmpty()) rows" not in tax)
+check("empty query recents only", "recents.mapNotNull" in tax)
+check("recent heading plain", '"Recent searches"' in tax)
+check("recents persisted", "tax_recents.json" in tax)
+check("recents cap 20", "RECENTS_CAP = 20" in tax)
+check("typing filter matches only", ".contains(q)" in tax)
+
+def add_recent(recents, brand, model, cap=20):
+    k = key(brand, model)
+    return ([(brand, model)] + [r for r in recents if key(r[0], r[1]) != k])[:cap]
+
+rec = []
+for b, m in [("Redmi", "Redmi 15"), ("Vivo", "Vivo X200 FE"), (" redmi ", "REDMI 15")]:
+    rec = add_recent(rec, b, m)
+check("recents newest first dedupe", [key(b, m) for b, m in rec] ==
+      ["redmi|redmi 15", "vivo|vivo x200 fe"])
+rec = []
+for i in range(25):
+    rec = add_recent(rec, "Brand", f"Model {i}")
+check("recents cap enforced", len(rec) == 20 and rec[0][1] == "Model 24" and rec[-1][1] == "Model 5")
+# empty-query shown = recents resolved, no recents = no device rows
+all_rows = [("Redmi", "Redmi 15", 111038), ("Vivo", "Vivo X200 FE", None)]
+def shown_empty(recents):
+    return [r for b, m in recents for r in all_rows if key(r[0], r[1]) == key(b, m)][:1] if recents else []
+check("no recents no device rows", shown_empty([]) == [])
+check("recents rows only", shown_empty([("Vivo", "Vivo X200 FE")]) == [all_rows[1]])
+
 db = json.loads((ROOT / "app/src/main/assets/ceir-tax-db.json").read_text())
 check("bundled rows 403", len(db["rows"]) == 403)
 

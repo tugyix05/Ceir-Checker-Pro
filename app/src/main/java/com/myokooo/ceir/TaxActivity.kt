@@ -67,6 +67,7 @@ class TaxActivity : AppCompatActivity() {
     private lateinit var syncText: TextView
     private lateinit var searchBox: EditText
     private lateinit var noMatchText: TextView
+    private lateinit var recentHeading: TextView
     private lateinit var listView: ListView
     private lateinit var detailPanel: LinearLayout
     private lateinit var detailContent: LinearLayout
@@ -74,6 +75,8 @@ class TaxActivity : AppCompatActivity() {
 
     private val cacheFile get() = File(filesDir, "tax_cache.json")
     private val markerFile get() = File(filesDir, "tax_marker.log")
+    private val recentsFile get() = File(filesDir, "tax_recents.json")
+    private var recents: List<Pair<String, String>> = emptyList()
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -139,6 +142,11 @@ class TaxActivity : AppCompatActivity() {
         ).apply { visibility = View.GONE; gravity = Gravity.CENTER; setPadding(dp(8), dp(24), dp(8), dp(24)) }
         root.addView(noMatchText)
 
+        recentHeading = label("Recent searches", 14f, dim, true).apply {
+            visibility = View.GONE; setPadding(dp(2), dp(14), dp(2), dp(2))
+        }
+        root.addView(recentHeading)
+
         listView = ListView(this).apply {
             divider = null; setBackgroundColor(bg)
             setOnItemClickListener { _, _, pos, _ -> showDetail(shown[pos]) }
@@ -183,6 +191,7 @@ class TaxActivity : AppCompatActivity() {
         })
 
         loadCache()
+        loadRecents()
         applyFilter()
         // Auto-check at most once per 24h.
         if (System.currentTimeMillis() - lastSync > 24L * 60 * 60 * 1000) {
@@ -251,9 +260,18 @@ class TaxActivity : AppCompatActivity() {
 
     private fun applyFilter() {
         val q = searchBox.text.toString().trim().lowercase(Locale.ROOT)
-        shown = if (q.isEmpty()) rows else rows.filter {
+        shown = if (q.isEmpty()) {
+            // Phone direct 2026-12-18: no device list by default,
+            // recent searches only. Typing shows matches only.
+            recents.mapNotNull { (brand, model) ->
+                rows.firstOrNull { TaxLogic.key(it.brand, it.model) == TaxLogic.key(brand, model) }
+            }
+        } else rows.filter {
             (it.brand + " " + it.model).lowercase(Locale.ROOT).contains(q)
         }
+        recentHeading.visibility =
+            if (q.isEmpty() && shown.isNotEmpty() && detailPanel.visibility != View.VISIBLE)
+                View.VISIBLE else View.GONE
         noMatchText.visibility = if (shown.isEmpty() && q.isNotEmpty()) View.VISIBLE else View.GONE
         listView.adapter = object : ArrayAdapter<TaxRow>(this, 0, shown) {
             override fun getView(pos: Int, convertView: View?, parent: ViewGroup): View {
@@ -275,6 +293,38 @@ class TaxActivity : AppCompatActivity() {
         }
     }
 
+    private fun loadRecents() {
+        try {
+            if (recentsFile.exists()) {
+                val arr = JSONArray(recentsFile.readText())
+                val loaded = mutableListOf<Pair<String, String>>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    loaded.add(o.getString("brand") to o.getString("model"))
+                }
+                recents = loaded.take(RECENTS_CAP)
+            }
+        } catch (e: Exception) {
+            marker("recents load fail: ${e.message}")
+            recents = emptyList()
+        }
+    }
+
+    private fun addRecent(row: TaxRow) {
+        val k = TaxLogic.key(row.brand, row.model)
+        recents = (listOf(row.brand to row.model) +
+            recents.filter { TaxLogic.key(it.first, it.second) != k }).take(RECENTS_CAP)
+        try {
+            val arr = JSONArray()
+            for ((brand, model) in recents) {
+                arr.put(JSONObject().apply { put("brand", brand); put("model", model) })
+            }
+            recentsFile.writeText(arr.toString())
+        } catch (e: Exception) {
+            marker("recents save fail: ${e.message}")
+        }
+    }
+
     private fun amountLine(name: String, amount: Long) {
         detailContent.addView(label("$name${money.format(amount)} ကျပ် (Ks)", 15f, white))
         detailContent.addView(label("(${TaxLogic.burmeseWords(amount)})", 13f, gray)
@@ -283,6 +333,7 @@ class TaxActivity : AppCompatActivity() {
 
     private fun showDetail(row: TaxRow) {
         selected = row
+        addRecent(row)
         detailContent.removeAllViews()
         detailContent.addView(label(row.model, 20f, white, true))
         detailContent.addView(label(row.brand, 14f, gray).apply {
@@ -324,6 +375,7 @@ class TaxActivity : AppCompatActivity() {
         ))
         listView.visibility = View.GONE
         noMatchText.visibility = View.GONE
+        recentHeading.visibility = View.GONE
         detailPanel.visibility = View.VISIBLE
     }
 
@@ -552,6 +604,7 @@ class TaxActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val RECENTS_CAP = 20
         private const val SYNC_URL =
             "https://opensheet.elk.sh/12wdiepfQv8X4kjX3RSfwJvNeVdgYRBmkYDkwMI45WM0/CEIR"
     }
