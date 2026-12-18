@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -87,31 +88,39 @@ class TaxActivity : AppCompatActivity() {
         setStroke(dp(1), Color.parseColor("#27272A"))
     }
 
-    // Phone mockup exact: yellow LEFT border 5dp #FFC61A on every Tax
-    // card. Bar is inside the card outline, rounded on the left only,
-    // never shifts/clips text or covers tap area.
-    private fun leftBorderBar(): View = View(this).apply {
-        val r = dp(12).toFloat()
-        background = GradientDrawable().apply {
-            setColor(Color.parseColor("#FFC61A"))
-            cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+    // Phone field fix exact like History: yellow left stripe curves
+    // with the card corner (arc), never a straight bar. Layer list:
+    // bottom #FFC400 radius 12dp, top fill inset left 3dp radius
+    // 12dp, stroke 1dp. Visible stripe is the 3dp arc at the left.
+    private fun taxCardBackground(fill: Int, strokeColor: Int): LayerDrawable {
+        val bottom = GradientDrawable().apply {
+            setColor(Color.parseColor("#FFC400")); cornerRadius = dp(12).toFloat()
         }
-        layoutParams = LinearLayout.LayoutParams(dp(5),
-            ViewGroup.LayoutParams.MATCH_PARENT)
+        val top = GradientDrawable().apply {
+            setColor(fill); cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), strokeColor)
+        }
+        return LayerDrawable(arrayOf(bottom, top)).apply {
+            setLayerInset(1, dp(3), 0, 0, 0)
+        }
     }
 
     // Returns outer card (add to parent) to inner content (add children).
+    // Text inset stays 21dp (pad 16) / 19dp (pad 14) exact: left
+    // padding = 3dp stripe + pad + 2dp, so removing the old bar View
+    // never shifts text, clips, or covers tap area.
     private fun taxCard(pad: Int = 16): Pair<LinearLayout, LinearLayout> {
         val outer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; background = card()
+            orientation = LinearLayout.VERTICAL
+            background = taxCardBackground(cardBg, Color.parseColor("#26262B"))
         }
-        outer.addView(leftBorderBar())
         val inner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+            setPadding(dp(3 + pad + 2), dp(pad), dp(pad), dp(pad))
         }
         outer.addView(inner, LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
         return outer to inner
     }
 
@@ -121,13 +130,21 @@ class TaxActivity : AppCompatActivity() {
             if (bold) setTypeface(typeface, Typeface.BOLD)
         }
 
-    private fun actionButton(text: String, filled: Boolean): Button = Button(this).apply {
+    // framed = Details + Close only (Phone direct): yellow frame
+    // stroke 1.5dp #FFC400 radius 14dp, fill/text/heights unchanged.
+    // Sync stays unframed, Export filled yellow unchanged; the shared
+    // style must never frame Sync (framed defaults false).
+    private fun actionButton(text: String, filled: Boolean,
+                             framed: Boolean = false): Button = Button(this).apply {
         this.text = text; textSize = 14f; isAllCaps = false
         setTextColor(if (filled) Color.parseColor("#131300") else gray)
         background = GradientDrawable().apply {
             setColor(if (filled) yellow else Color.TRANSPARENT)
-            cornerRadius = dp(10).toFloat()
-            if (!filled) setStroke(dp(1), Color.parseColor("#3F3F46"))
+            cornerRadius = if (framed) dp(14).toFloat() else dp(10).toFloat()
+            if (framed) setStroke(
+                (1.5f * resources.displayMetrics.density).toInt(),
+                Color.parseColor("#FFC400"))
+            else if (!filled) setStroke(dp(1), Color.parseColor("#3F3F46"))
         }
         stateListAnimator = null
     }
@@ -197,7 +214,7 @@ class TaxActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ).apply { topMargin = dp(10) })
         // Details pinned outside the card scroll: never covered/below fold.
-        val detailsBtn = actionButton("ⓘ Details", false)
+        val detailsBtn = actionButton("ⓘ Details", false, framed = true)
         detailsBtn.setOnClickListener { selected?.let { showDetails(it) } }
         selectedPanel.addView(detailsBtn, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
@@ -224,7 +241,7 @@ class TaxActivity : AppCompatActivity() {
         detailPanel.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ).apply { topMargin = dp(10) })
-        val closeBtn = actionButton("ပိတ်မည် (Close)", false)
+        val closeBtn = actionButton("ပိတ်မည် (Close)", false, framed = true)
         closeBtn.setOnClickListener { hideDetails() }
         detailPanel.addView(closeBtn, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
@@ -337,7 +354,7 @@ class TaxActivity : AppCompatActivity() {
             override fun getView(pos: Int, convertView: View?, parent: ViewGroup): View {
                 val row = getItem(pos)!!
                 val (box, boxInner) = taxCard(14)
-                boxInner.setPadding(dp(14), dp(10), dp(14), dp(10))
+                boxInner.setPadding(dp(3 + 14 + 2), dp(10), dp(14), dp(10))
                 boxInner.addView(label(row.model, 16f, white, true))
                 val taxText = if (row.taxKs == null) "0 ကျပ် (Ks)"
                     else "${money.format(row.taxKs)} ကျပ် (Ks)"
@@ -469,7 +486,7 @@ class TaxActivity : AppCompatActivity() {
         val (rowBox, rowInner) = taxCard(14)
         rowInner.orientation = LinearLayout.HORIZONTAL
         rowInner.gravity = Gravity.CENTER_VERTICAL
-        rowInner.setPadding(dp(14), dp(12), dp(14), dp(12))
+        rowInner.setPadding(dp(3 + 14 + 2), dp(12), dp(14), dp(12))
         val chipView = label(chip, 14f,
             if (green) Color.parseColor("#43D17C") else yellow, true).apply {
             gravity = Gravity.CENTER
@@ -534,10 +551,10 @@ class TaxActivity : AppCompatActivity() {
                 bpInner.addView(label(TaxLogic.burmeseWords(b.bp), 14f, gray))
                 detailContent.addView(bpBox, cardParams())
                 val (airBox, airInner) = taxCard()
-                airBox.background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#17150D")); cornerRadius = dp(12).toFloat()
-                    setStroke(dp(1), Color.parseColor("#8A6D00"))
-                }
+                // Airport overwrite carries the same 3dp arc layer
+                // with its own fill/stroke; stripe never vanishes.
+                airBox.background = taxCardBackground(
+                    Color.parseColor("#17150D"), Color.parseColor("#8A6D00"))
                 val airHead = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 }

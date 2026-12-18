@@ -185,38 +185,96 @@ check("clock icon gone layout", "🕘" not in layout and "🕐" not in layout)
 check("history text only", 'android:text="History"' in layout)
 check("recents identity tax_ks", "it.third == row.taxKs" in tax)
 
-# Yellow LEFT border 5dp #FFC61A every Tax card, not search/buttons/
-# tax-amount inner card. Audit function so planted mutations must FAIL.
+# Yellow left arc exact like History + Details/Close yellow frame.
+# Phone field fix: stripe curves with card corner, radius 12dp,
+# #FFC400 bottom, top inset left 3dp, stroke 1dp #26262B; text
+# inset 21dp/19dp exact; Airport overwrite keeps arc; Sync/search/
+# tax-amount inner card unframed; Details+Close frame 1.5dp
+# #FFC400 radius 14dp. Audit function so planted mutations FAIL.
 def border_audit(src):
     bad = []
-    if 'Color.parseColor("#FFC61A")' not in src: bad.append("colour")
-    if "LinearLayout.LayoutParams(dp(5)" not in src: bad.append("unit-not-5dp")
-    if "LayoutParams(5," in src or "width = 5" in src: bad.append("literal-px")
+    if "leftBorderBar" in src: bad.append("straight-bar-view")
+    if 'Color.parseColor("#FFC400")' not in src: bad.append("colour")
+    if "setLayerInset(1, dp(3), 0, 0, 0)" not in src: bad.append("offset-not-3dp")
+    arc_fn = src.split("private fun taxCardBackground")[1].split(
+        "private fun taxCard(")[0] if "private fun taxCardBackground" in src else ""
+    if arc_fn.count("cornerRadius = dp(12).toFloat()") != 2:
+        bad.append("radius-not-12dp")
+    if 'taxCardBackground(cardBg, Color.parseColor("#26262B"))' not in src:
+        bad.append("top-fill-stroke")
+    if "setPadding(dp(3 + pad + 2), dp(pad), dp(pad), dp(pad))" not in src:
+        bad.append("text-inset-shifted")
+    if "boxInner.setPadding(dp(3 + 14 + 2), dp(10), dp(14), dp(10))" not in src:
+        bad.append("list-inset-shifted")
+    if "rowInner.setPadding(dp(3 + 14 + 2), dp(12), dp(14), dp(12))" not in src:
+        bad.append("breakdown-inset-shifted")
     # named cards: list, selected, breakdown, id, zero, tta, bp, air
     if src.count("taxCard(") < 9: bad.append("border-missing-card")
     if "val taxBox = innerCard()" not in src: bad.append("inner-card-bordered")
     if "background = card()" not in src: bad.append("search-bordered-or-missing")
+    # Airport overwrite carries same arc layer, own fill/stroke
+    if "airBox.background = taxCardBackground(" not in src:
+        bad.append("airport-stripe-missing")
     # breakdown rows separate cards: no bordered parent wrapping rows
     if "detailContent.addView(breakdownRow" not in src: bad.append("double-border-parent")
+    if src.count("taxCardBackground(") != 3: bad.append("doubled-stripe")
+    # Details + Close framed only; Sync unframed, Export filled
+    if 'actionButton("ⓘ Details", false, framed = true)' not in src:
+        bad.append("details-frame-missing")
+    if 'actionButton("ပိတ်မည် (Close)", false, framed = true)' not in src:
+        bad.append("close-frame-missing")
+    if 'actionButton("Sync", false)' not in src: bad.append("sync-framed")
+    if 'actionButton("↓ Export JPG", true)' not in src: bad.append("export-changed")
+    if "(1.5f * resources.displayMetrics.density).toInt()" not in src:
+        bad.append("frame-stroke-not-1.5dp")
+    if "if (framed) dp(14).toFloat()" not in src: bad.append("frame-radius-not-14dp")
     return bad
 
-check("border audit real source", border_audit(tax) == [])
-check("planted border missing fails",
+check("arc audit real source", border_audit(tax) == [])
+check("planted straight bar fails",
+      border_audit(tax + "\nleftBorderBar()") != [])
+check("planted offset not 3dp fails",
+      border_audit(tax.replace("setLayerInset(1, dp(3)", "setLayerInset(1, dp(5)")) != [])
+check("planted radius not 12dp fails",
+      border_audit(tax.replace(
+          'setColor(Color.parseColor("#FFC400")); cornerRadius = dp(12).toFloat()',
+          'setColor(Color.parseColor("#FFC400")); cornerRadius = dp(8).toFloat()')) != [])
+check("planted wrong colour fails",
+      border_audit(tax.replace("#FFC400", "#FF0000")) != [])
+check("planted airport stripe missing fails",
+      border_audit(tax.replace("airBox.background = taxCardBackground(",
+                               "airBox.background = GradientDrawable().apply { // taxCardBackground(")) != [])
+check("planted text inset shifted fails",
+      border_audit(tax.replace("dp(3 + pad + 2)", "dp(pad)")) != [])
+check("planted breakdown inset shifted fails",
+      border_audit(tax.replace("rowInner.setPadding(dp(3 + 14 + 2)",
+                               "rowInner.setPadding(dp(14)")) != [])
+check("planted sync framed fails",
+      border_audit(tax.replace('actionButton("Sync", false)',
+                               'actionButton("Sync", false, framed = true)')) != [])
+check("planted details frame missing fails",
+      border_audit(tax.replace('actionButton("ⓘ Details", false, framed = true)',
+                               'actionButton("ⓘ Details", false)')) != [])
+check("planted close frame missing fails",
+      border_audit(tax.replace('actionButton("ပိတ်မည် (Close)", false, framed = true)',
+                               'actionButton("ပိတ်မည် (Close)", false)')) != [])
+check("planted frame on search fails",
+      border_audit(tax.replace("background = card(); setPadding(dp(14)",
+                               "background = taxCardBackground(cardBg, gray); setPadding(dp(14)")) != [])
+check("planted doubled stripe fails",
+      border_audit(tax.replace("detailContent.addView(breakdownRow",
+                               "detailContent.addView(taxCard().first) # breakdownRow")) != [])
+check("planted border missing card fails",
       border_audit(tax.replace("val (bpBox, bpInner) = taxCard()",
                                "val bpBox = innerCard(); val bpInner = bpBox")) != [])
-check("planted wrong unit px fails",
-      border_audit(tax.replace("LinearLayout.LayoutParams(dp(5)",
-                               "LinearLayout.LayoutParams(5,")) != [])
-check("planted wrong colour fails",
-      border_audit(tax.replace("#FFC61A", "#FF0000")) != [])
 check("planted border on inner tax card fails",
       border_audit(tax.replace("val taxBox = innerCard()",
                                "val (taxBox, _) = taxCard()")) != [])
-check("planted doubled border fails",
-      border_audit(tax.replace("detailContent.addView(breakdownRow",
-                               "detailContent.addView(taxCard().first) # breakdownRow")) != [])
-check("border not on buttons", "actionButton" in tax and
-      "leftBorderBar" not in tax.split("private fun actionButton")[1].split("override fun onCreate")[0])
+# Old v1.4.8 5dp straight-bar shape must FAIL this audit (never pass)
+old_shape = tax.replace("setLayerInset(1, dp(3)", "setLayerInset(1, dp(5)")
+check("old 5dp planted pass fails", border_audit(old_shape) != [])
+check("frame not on sync/export source",
+      tax.count("framed = true") == 2)
 check("resolve exact-first source", "sameKey.firstOrNull { it.taxKs == taxKs }" in tax)
 check("resolve unique-only source", "if (sameKey.size == 1) sameKey[0] else null" in tax)
 check("details pinned outside scroll", "Details pinned outside the card scroll" in tax)
