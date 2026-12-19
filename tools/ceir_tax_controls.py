@@ -280,6 +280,45 @@ check("resolve unique-only source", "if (sameKey.size == 1) sameKey[0] else null
 check("details pinned outside scroll", "Details pinned outside the card scroll" in tax)
 check("export in details sheet top", tax.index('"↓ Export JPG"') < tax.index("detailContent = LinearLayout"))
 
+# Recent Clear (Phone mockup exact, deal items1-7 + bounds a-h).
+# Audit function so planted mutations FAIL.
+def clear_audit(src):
+    bad = []
+    if 'text = "Clear"' not in src: bad.append("clear-missing")
+    if 'setOnClickListener { clearRecents() }' not in src: bad.append("clear-no-tap")
+    if 'recentsFile.writeText("[]")' not in src: bad.append("persisted-not-cleared")
+    if "edit().clear" in src: bad.append("whole-prefs-clear")
+    fn = src.split("private fun clearRecents()")[1].split(
+        "private fun innerCard()")[0] if "private fun clearRecents()" in src else ""
+    if "cacheFile" in fn or "lastSync" in fn or "rows" in fn or "searchBox" in fn:
+        bad.append("touches-cache-count-search")
+    if fn.find('recentsFile.writeText("[]")') > fn.find("recents = emptyList()") or \
+       "recents clear fail" not in fn or "return" not in fn:
+        bad.append("false-cleared-on-write-failure")
+    if "407" in src: bad.append("hardcode-407")
+    if "AlertDialog" in src or "\"Undo\"" in src: bad.append("dialog-undo-added")
+    if "recentRow.visibility" not in src: bad.append("shown-when-empty-risk")
+    if "q.isEmpty() && shown.isNotEmpty()" not in src: bad.append("shown-when-empty")
+    if "dp(40)" not in src or "minHeight = dp(40)" not in src: bad.append("tap-height-clip")
+    if "0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f" not in src: bad.append("header-overlap")
+    if 'setStroke(dp(1), Color.parseColor("#FFC400"))' not in src: bad.append("clear-frame")
+    return bad
+
+check("clear audit real source", clear_audit(tax) == [])
+check("planted clear missing fails", clear_audit(tax.replace('text = "Clear"', 'text = "X"')) != [])
+check("planted shown-when-empty fails", clear_audit(tax.replace("q.isEmpty() && shown.isNotEmpty()", "true")) != [])
+check("planted persisted-not-cleared fails", clear_audit(tax.replace('recentsFile.writeText("[]")', "recentsFile.exists()")) != [])
+check("planted whole-prefs clear fails", clear_audit(tax + "\nprefs.edit().clear()") != [])
+check("planted false-cleared fails", clear_audit(tax.replace("recents clear fail", "x")) != [])
+check("planted touches cache fails", clear_audit(tax.replace('recentsFile.writeText("[]")', 'cacheFile.writeText("[]")')) != [])
+check("planted hardcode 407 fails", clear_audit(tax + "\n// 407") != [])
+check("planted dialog fails", clear_audit(tax + "\nAlertDialog") != [])
+check("planted tap-height fails", clear_audit(tax.replace("minHeight = dp(40)", "minHeight = dp(24)")) != [])
+gradle = (ROOT / "app/build.gradle.kts").read_text()
+check("version 1.4.10 vc33", 'versionName = "1.4.10"' in gradle and "versionCode = 33" in gradle)
+check("old version pins gone", "1.4.9" not in gradle and "versionCode = 32" not in gradle)
+
+
 db = json.loads((ROOT / "app/src/main/assets/ceir-tax-db.json").read_text())
 check("bundled rows 403", len(db["rows"]) == 403)
 

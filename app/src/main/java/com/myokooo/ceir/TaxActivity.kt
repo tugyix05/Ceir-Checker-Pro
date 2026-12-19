@@ -69,6 +69,8 @@ class TaxActivity : AppCompatActivity() {
     private lateinit var searchBox: EditText
     private lateinit var noMatchText: TextView
     private lateinit var recentHeading: TextView
+    private lateinit var recentRow: LinearLayout
+    private lateinit var clearRecentsBtn: Button
     private lateinit var listView: ListView
     private lateinit var detailPanel: LinearLayout
     private lateinit var detailContent: LinearLayout
@@ -189,10 +191,32 @@ class TaxActivity : AppCompatActivity() {
         ).apply { visibility = View.GONE; gravity = Gravity.CENTER; setPadding(dp(8), dp(24), dp(8), dp(24)) }
         root.addView(noMatchText)
 
-        recentHeading = label("Recent searches", 14f, dim, true).apply {
-            visibility = View.GONE; setPadding(dp(2), dp(14), dp(2), dp(2))
+        // Phone mockup exact: Recent searches header row, Clear pill
+        // at right, shown only when recents exist. Header text gives
+        // way (weight) before Clear is squeezed; tap height 40dp.
+        recentRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+            setPadding(dp(2), dp(14), dp(2), dp(2))
         }
-        root.addView(recentHeading)
+        recentHeading = label("Recent searches", 14f, dim, true)
+        recentRow.addView(recentHeading, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        clearRecentsBtn = Button(this).apply {
+            text = "Clear"; textSize = 14f; isAllCaps = false
+            setTextColor(Color.parseColor("#FFC400"))
+            minHeight = dp(40); minimumHeight = dp(40)
+            setPadding(dp(16), 0, dp(16), 0)
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT); cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.parseColor("#FFC400"))
+            }
+            stateListAnimator = null
+            setOnClickListener { clearRecents() }
+        }
+        recentRow.addView(clearRecentsBtn, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
+        root.addView(recentRow)
 
         listView = ListView(this).apply {
             divider = null; setBackgroundColor(bg)
@@ -344,7 +368,7 @@ class TaxActivity : AppCompatActivity() {
         } else rows.filter {
             (it.brand + " " + it.model).lowercase(Locale.ROOT).contains(q)
         }
-        recentHeading.visibility =
+        recentRow.visibility =
             if (q.isEmpty() && shown.isNotEmpty() &&
                 detailPanel.visibility != View.VISIBLE &&
                 selectedPanel.visibility != View.VISIBLE)
@@ -411,6 +435,22 @@ class TaxActivity : AppCompatActivity() {
         }
     }
 
+    // Clear recents only: write empty list to the recents file
+    // alone (never whole prefs/cache/meta/last-sync). UI hides
+    // only after persisted clear succeeds; failure keeps recents
+    // shown + marker, never false cleared. No dialog, no undo.
+    // Search text/results, count, selected/Details untouched.
+    private fun clearRecents() {
+        try {
+            recentsFile.writeText("[]")
+        } catch (e: Exception) {
+            marker("recents clear fail: ${e.message}")
+            return
+        }
+        recents = emptyList()
+        applyFilter()
+    }
+
     private fun innerCard(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; background = card()
         setPadding(dp(16), dp(16), dp(16), dp(16))
@@ -469,7 +509,7 @@ class TaxActivity : AppCompatActivity() {
         selectedContent.addView(box)
         listView.visibility = View.GONE
         noMatchText.visibility = View.GONE
-        recentHeading.visibility = View.GONE
+        recentRow.visibility = View.GONE
         detailPanel.visibility = View.GONE
         selectedPanel.visibility = View.VISIBLE
     }
@@ -606,7 +646,7 @@ class TaxActivity : AppCompatActivity() {
         selectedPanel.visibility = View.GONE
         listView.visibility = View.GONE
         noMatchText.visibility = View.GONE
-        recentHeading.visibility = View.GONE
+        recentRow.visibility = View.GONE
         detailPanel.visibility = View.VISIBLE
     }
 
