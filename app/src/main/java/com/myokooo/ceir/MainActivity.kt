@@ -117,6 +117,16 @@ class MainActivity : AppCompatActivity() {
             loadingText = findViewById(R.id.loadingText)
             logText = findViewById(R.id.logText)
             logText.setOnClickListener { copyToClipboard(logLines.joinToString("\n")) }
+            val logShowBtn = findViewById<Button>(R.id.logShowBtn)
+            logShowBtn.setOnClickListener {
+                val show = logText.visibility != View.VISIBLE
+                logText.visibility = if (show) View.VISIBLE else View.GONE
+                logShowBtn.text = if (show) "Hide" else "Show"
+            }
+            findViewById<Button>(R.id.logCopyBtn).setOnClickListener {
+                copyToClipboard(logLines.joinToString("\n"))
+                Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show()
+            }
             loadingBarContainer = findViewById(R.id.loadingBarContainer)
             errorPanel = findViewById(R.id.errorPanel)
             errorText = findViewById(R.id.errorText)
@@ -534,6 +544,10 @@ class MainActivity : AppCompatActivity() {
          * API's gsmaBrandName/gsmaModelName when empty.
          * Called on a WebView background thread; waits max ~2s for the preload.
          */
+        /** cf_clearance present? Boolean only, value never leaves native. */
+        @JavascriptInterface
+        fun cookiePresent(): Boolean = clearanceCookie()
+
         @JavascriptInterface
         fun tacLookup(imei: String): String {
             return try {

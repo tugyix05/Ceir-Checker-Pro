@@ -27,7 +27,7 @@ function mark(name, fields) {
   } catch (e) {}
 }
 function setChip(id, text, ok) {
-  try { var el = document.getElementById(id); if (el) { el.textContent = text; el.style.color = ok ? '#4ADE80' : '#FFC400'; } } catch (e) {}
+  try { var el = document.getElementById(id); if (el) { el.textContent = text; el.style.color = ok ? '#137333' : '#8A6100'; } } catch (e) {}
   try { if (typeof Android !== 'undefined' && Android.onPanelState) Android.onPanelState(id, text, !!ok); } catch (e) {}
 }
 
@@ -362,20 +362,29 @@ function backoffMs(attempt) {
 // The fresh single-use Turnstile token is still solved here per call and passed
 // as an argument — it is never logged. Returns the same shape apiCall expects.
 function nativeApiCall(method, path, token, body) {
-  mark('t_verify_start', { sent_by: 'panel', action: path });
-  return new Promise(function (resolve) {
-    var out = null;
-    try {
-      out = JSON.parse(Android.nativeApi(method, path, token, body ? JSON.stringify(body) : ''));
-    } catch (e) {
-      resolve({ status: 0, ok: false, statusText: 'bridge error',
-        text: 'nativeApi failed: ' + ((e && e.message) || e), path: path });
-      return;
-    }
-    mark(out.ok ? 't_verify_ok' : 't_verify_err', { sent_by: 'panel', status: out.status, action: path });
-    console.log('[CEIR] marker api-response path=' + path + ' status=' + out.status);
-    resolve({ status: out.status, ok: out.ok, statusText: '',
-      text: (out && out.text) || '', path: path });
+  // PANEL FIX: verify from INSIDE the WebView (same-origin fetch,
+  // credentials included) so the cf_clearance cookie issued to this
+  // WebView session is attached by the browser itself. The old native
+  // OkHttp replay got 403 "Just a moment" (field 2026-12-21).
+  var cookiePresent = false;
+  try { cookiePresent = !!(typeof Android !== 'undefined' && Android.cookiePresent && Android.cookiePresent()); } catch (e) {}
+  mark('t_verify_start', { sent_by: 'panel-webview', action: path, cookie_present: cookiePresent });
+  var sep = path.indexOf('?') !== -1 ? '&' : '?';
+  var url = API_BASE + path + sep + 'altchaData=' + encodeURIComponent(token);
+  return fetch(url, {
+    method: method,
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/plain, */*' },
+    body: method === 'POST' ? JSON.stringify(body || []) : undefined
+  }).then(function (r) {
+    return r.text().then(function (text) {
+      mark(r.ok ? 't_verify_ok' : 't_verify_err', { sent_by: 'panel-webview', status: r.status, action: path, cookie_present: cookiePresent });
+      console.log('[CEIR] marker api-response path=' + path + ' status=' + r.status + ' cookie_present=' + cookiePresent);
+      return { status: r.status, ok: r.ok, statusText: '', text: text || '', path: path };
+    });
+  }).catch(function (e) {
+    mark('t_verify_err', { sent_by: 'panel-webview', status: 0, action: path, cookie_present: cookiePresent });
+    return { status: 0, ok: false, statusText: 'fetch error', text: 'fetch failed: ' + ((e && e.message) || e), path: path };
   });
 }
 
@@ -479,8 +488,7 @@ function buildVerifyDiag(r) {
   lines.push('path: ' + (r.path || ''));
   var cf = 'unknown';
   try {
-    var names = String(document.cookie || '').split(';').map(function (c) { return String(c).split('=')[0].trim(); });
-    cf = (names.indexOf('cf_clearance') !== -1) ? 'yes' : 'no';
+    cf = (typeof Android !== 'undefined' && Android.cookiePresent && Android.cookiePresent()) ? 'yes' : 'no';
   } catch (e) {}
   lines.push('cf_clearance cookie: ' + cf);
   try { lines.push('userAgent: ' + navigator.userAgent); } catch (e) {}
@@ -510,7 +518,7 @@ function verifyOne(imei, idx, attemptNo) {
     if (!r.ok) {
       var t = '';
       try { t = String(r.text || '').slice(0, 100); } catch (e) {}
-      var err = new Error('API ' + r.status + ' ' + t);
+      var err = new Error(r.status === 403 ? 'API 403 — clearance/Turnstile စစ်ပါ' : 'API ' + r.status);
       try { err.diagText = buildVerifyDiag(r); } catch (e) {}
       throw err;
     }
@@ -569,44 +577,44 @@ function shortImei(im) {
 
 // ---------------- overlay UI ----------------
 var CSS = ''
-+ '.cxr{position:fixed;inset:0;z-index:2147483647;background:#0A0A0B;overflow-y:auto;font-family:-apple-system,"Segoe UI",sans-serif;color:#F1F5F9;}'
++ '.cxr{position:fixed;inset:0;z-index:2147483647;background:#EEF1F6;overflow-y:auto;font-family:-apple-system,"Segoe UI",sans-serif;color:#111827;}'
 + '.cxr-in{max-width:480px;margin:0 auto;padding:18px 14px 26px;}'
 + '.cxr-h{text-align:center;margin-bottom:14px;}'
-+ '.cxr-h h1{font-size:20px;font-weight:800;margin:0;color:#FFFFFF;}'
-+ '.cxr-h h1 span{color:#FFC400;}'
-+ '.cxr-h p{font-size:11px;color:#94A3B8;margin:2px 0 0;}'
-+ '.cxr-card{background:#141416;border:1px solid #26262B;border-left:3px solid #FFC400;border-radius:16px;padding:14px;margin-bottom:12px;}'
-+ '.cxr-card h3{font-size:14px;font-weight:700;margin:0 0 10px;color:#F1F5F9;}'
++ '.cxr-h h1{font-size:20px;font-weight:800;margin:0;color:#111827;}'
++ '.cxr-h h1 span{color:#2456D6;}'
++ '.cxr-h p{font-size:11px;color:#64748B;margin:2px 0 0;}'
++ '.cxr-card{background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 10px rgba(0,0,0,.06);border-radius:16px;padding:14px;margin-bottom:12px;}'
++ '.cxr-card h3{font-size:14px;font-weight:700;margin:0 0 10px;color:#111827;}'
 + '.cxr-chead{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;}'
 + '.cxr-chead h3{margin:0;}'
-+ '.cxr-kv{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #26262B;font-size:13px;}'
++ '.cxr-kv{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #E2E8F0;font-size:13px;}'
 + '.cxr-kv:last-child{border-bottom:none;}'
-+ '.cxr-kv .k{color:#94A3B8;font-weight:600;white-space:nowrap;}'
-+ '.cxr-kv .v{font-weight:700;text-align:right;color:#F1F5F9;}'
++ '.cxr-kv .k{color:#64748B;font-weight:600;white-space:nowrap;}'
++ '.cxr-kv .v{font-weight:700;text-align:right;color:#111827;}'
 + '.cbadge{font-size:11px;padding:3px 10px;border-radius:999px;font-weight:700;white-space:nowrap;}'
-+ '.cb-green{background:rgba(34,197,94,.14);color:#4ADE80;}'
-+ '.cb-red{background:rgba(239,68,68,.14);color:#F87171;}'
++ '.cb-green{background:#E7F6EC;color:#137333;}'
++ '.cb-red{background:#FDECEC;color:#B3261E;}'
 + '.cxr-grid2{display:grid;grid-template-columns:1fr 1fr;}'
 + '.cxr-grid2>div{padding:0 8px;min-width:0;}'
-+ '.cxr-grid2>div:first-child{border-right:1px dashed #26262B;}'
-+ '.cxr-srow{padding:7px 2px;border-bottom:1px solid #26262B;}'
++ '.cxr-grid2>div:first-child{border-right:1px dashed #E2E8F0;}'
++ '.cxr-srow{padding:7px 2px;border-bottom:1px solid #E2E8F0;}'
 + '.cxr-srow:last-child{border-bottom:none;}'
-+ '.cxr-srow .sk{color:#94A3B8;font-weight:600;font-size:12px;margin-bottom:5px;white-space:nowrap;}'
-+ '.cxr-imei{font-size:13px;margin-bottom:6px;font-weight:700;color:#F1F5F9;white-space:nowrap;}'
-+ '.cxr-imei code{font-size:12px;color:#F1F5F9;font-weight:400;white-space:nowrap;}'
-+ '.cxr-paid{background:#052E16;border:2px solid #16A34A;text-align:center;}'
-+ '.cxr-paid .t{font-size:18px;font-weight:800;color:#4ADE80;margin-bottom:8px;}'
++ '.cxr-srow .sk{color:#64748B;font-weight:600;font-size:12px;margin-bottom:5px;white-space:nowrap;}'
++ '.cxr-imei{font-size:13px;margin-bottom:6px;font-weight:700;color:#111827;white-space:nowrap;}'
++ '.cxr-imei code{font-size:12px;color:#111827;font-weight:400;white-space:nowrap;}'
++ '.cxr-paid{background:#E7F6EC;border:2px solid #16A34A;text-align:center;}'
++ '.cxr-paid .t{font-size:18px;font-weight:800;color:#137333;margin-bottom:8px;}'
 + '.cxr-btn{width:100%;padding:13px;font-size:15px;font-weight:700;border:none;border-radius:12px;cursor:pointer;margin-top:8px;}'
-+ '.cxr-bp{background:#FFC400;color:#0A0A0B;}'
-+ '.cxr-bd{background:#26262B;color:#F1F5F9;}'
++ '.cxr-bp{background:#2456D6;color:#FFFFFF;}'
++ '.cxr-bd{background:#E2E8F0;color:#111827;}'
 + '.cxr-row2{display:flex;gap:8px;}'
 + '.cxr-row2 .cxr-btn{margin-top:8px;}'
-+ '.cxr-copy{font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid #26262B;background:transparent;cursor:pointer;font-weight:700;color:#94A3B8;}'
++ '.cxr-copy{font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;cursor:pointer;font-weight:700;color:#64748B;}'
 + '.cxr-imeirow{display:flex;align-items:center;justify-content:space-between;gap:8px;}'
-+ '.cxr-load{text-align:center;padding:60px 20px;color:#94A3B8;font-size:14px;}'
-+ '.cxr-spin{width:36px;height:36px;border:4px solid #26262B;border-top-color:#FFC400;border-radius:50%;margin:0 auto 16px;animation:cxrspin 1s linear infinite;}'
++ '.cxr-load{text-align:center;padding:60px 20px;color:#64748B;font-size:14px;}'
++ '.cxr-spin{width:36px;height:36px;border:4px solid #E2E8F0;border-top-color:#2456D6;border-radius:50%;margin:0 auto 16px;animation:cxrspin 1s linear infinite;}'
 + '@keyframes cxrspin{to{transform:rotate(360deg);}}'
-+ '.cxr-err{background:rgba(239,68,68,.10);border:1px solid #7F1D1D;color:#FCA5A5;border-radius:12px;padding:14px;font-size:14px;}'
++ '.cxr-err{background:#FDECEC;border:1px solid #F3B8B3;color:#B3261E;border-radius:12px;padding:14px;font-size:14px;}'
 + '.cxr-diag{background:#0A0A0B;color:#CBD5E1;border:1px solid #26262B;font-family:monospace;font-size:11px;line-height:1.5;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;margin:10px 0;}';
 
 function ensureOverlay() {
@@ -632,16 +640,20 @@ function setHtml(html) {
   document.getElementById('cxr-in').innerHTML = html;
 }
 function headerHtml(sub) {
-  return '<div class="cxr-h"><h1>CEIR <span>Checker</span></h1><p>' + esc(sub || '') + '</p></div>';
+  return '<div class="cxr-h"><h1>CEIR <span>Checker</span></h1><p>' + esc(sub || '') + '</p>'
+    + '<div style="display:flex;gap:8px;justify-content:center;margin-top:12px">'
+    + '<span style="background:#2456D6;color:#fff;border-radius:999px;padding:7px 16px;font-size:13px;font-weight:700">1 Check</span>'
+    + '<span style="background:#fff;border-radius:999px;padding:7px 16px;font-size:13px;color:#555">2 Register</span>'
+    + '<span style="background:#fff;border-radius:999px;padding:7px 16px;font-size:13px;color:#555">3 Pay</span></div></div>';
 }
 function showLoading(msg) {
   var im = window.__cxr_imei_mask || '';
   setHtml(headerHtml('panel only')
-    + (im ? '<div class="cxr-card"><div style="font-size:12px;color:#94A3B8">IMEI</div><div style="font-size:17px;letter-spacing:1px">' + esc(im) + '</div></div>' : '')
+    + (im ? '<div class="cxr-card"><div style="font-size:12px;color:#64748B">IMEI</div><div style="font-size:17px;letter-spacing:1px">' + esc(im) + '</div></div>' : '')
     + '<div style="display:flex;gap:8px;margin-bottom:12px">'
-    + '<div id="cxr-chip-clear" style="flex:1;text-align:center;background:#141416;border-radius:10px;padding:9px;font-size:13px;color:#FFC400">Clearance စောင့်နေ</div>'
-    + '<div id="cxr-chip-ts" style="flex:1;text-align:center;background:#141416;border-radius:10px;padding:9px;font-size:13px;color:#FFC400">Turnstile စောင့်နေ</div></div>'
-    + '<div class="cxr-card" style="text-align:center"><div style="font-size:13px;color:#94A3B8">Manual လိုရင် ဒီ checkbox ကို နှိပ်ပါ</div><div id="cxr-ts-slot"></div></div>'
+    + '<div id="cxr-chip-clear" style="flex:1;text-align:center;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:9px;font-size:13px;color:#8A6100">Clearance စောင့်နေ</div>'
+    + '<div id="cxr-chip-ts" style="flex:1;text-align:center;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:9px;font-size:13px;color:#8A6100">Turnstile စောင့်နေ</div></div>'
+    + '<div class="cxr-card" style="text-align:center;border:1.5px dashed #E0A800;background:#FFFBE9"><div style="font-size:13px;color:#8A6100">Turnstile — manual လိုရင် ဒီမှာပဲ နှိပ်</div><div id="cxr-ts-slot"></div></div>'
     + '<div class="cxr-load" style="padding:18px"><div class="cxr-spin"></div><div id="cxr-loadmsg">' + esc(msg || 'Checking...') + '</div></div>');
 }
 function setLoadMsg(m) {
@@ -723,10 +735,10 @@ function renderPaid(list) {
   var cols = list.map(function (r, i) { return statusColHtml(r, i, true); }).join('');
   setHtml(headerHtml('check result')
     + '<div class="cxr-card cxr-paid"><div class="t">✅ Paid — Done</div>'
-    + '<div style="font-size:15px"><span style="color:#94A3B8;font-size:13px;font-weight:600">Brand</span> '
-    + '<span style="color:#EA580C;font-weight:800">' + esc(b) + '</span>'
-    + '&nbsp;&nbsp;<span style="color:#94A3B8;font-size:13px;font-weight:600">Model</span> '
-    + '<span style="color:#EA580C;font-weight:800">' + esc(m) + '</span></div></div>'
+    + '<div style="font-size:15px"><span style="color:#64748B;font-size:13px;font-weight:600">Brand</span> '
+    + '<span style="color:#2456D6;font-weight:800">' + esc(b) + '</span>'
+    + '&nbsp;&nbsp;<span style="color:#64748B;font-size:13px;font-weight:600">Model</span> '
+    + '<span style="color:#2456D6;font-weight:800">' + esc(m) + '</span></div></div>'
     + '<div class="cxr-card">' + statusHeadHtml(list) + '<div class="cxr-grid2">' + cols + '</div></div>'
     + buttonsHtml() + creditHtml());
 }
@@ -741,12 +753,7 @@ function renderUnpaid(list, info, brand, model) {
 
 function renderError(msg, diagText) {
   __cxr_lastDiag = diagText || '';
-  var d = '';
-  if (diagText) {
-    d = '<div class="cxr-card"><h3>🔍 Diagnostics</h3>'
-      + '<pre class="cxr-diag">' + esc(diagText) + '</pre>'
-      + '<button class="cxr-copy" onclick="__cxr_copyDiag(this)">📋 Copy diagnostics</button></div>';
-  }
+  var d = ''; // diagnostics stay in Log bar only, never on panel
   setHtml(headerHtml('error')
     + '<div class="cxr-err">⚠️ ' + esc(msg) + '<div style="margin-top:8px;font-size:13px">WiFi/data စစ်ပါ။ မရရင် VPN ဖွင့်ပြီး ပြန်စမ်းပါ။</div></div>'
     + '<button class="cxr-btn cxr-bp" onclick="__cxr_retry()">↻ ပြန်စမ်း (Retry)</button>'

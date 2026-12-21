@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- CEIR PANEL: everything inside the app panel. Original site never shown:
-     native header on top, WebView (overlay-covered) in the middle, log bottom. -->
+<!-- CEIR PANEL clean light UI: original site never shown, log hidden by default. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#0A0A0B">
+    android:background="#EEF1F6">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,14 +17,14 @@
             android:text="CEIR Checker — Panel"
             android:textSize="19sp"
             android:textStyle="bold"
-            android:textColor="#FFFFFF" />
+            android:textColor="#111827" />
         <TextView
             android:id="@+id/panelImei"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="—"
             android:textSize="15sp"
-            android:textColor="#F1F5F9"
+            android:textColor="#334155"
             android:layout_marginTop="4dp" />
         <LinearLayout
             android:layout_width="match_parent"
@@ -39,10 +38,10 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:padding="8dp"
-                android:background="#141416"
+                android:background="#FFFFFF"
                 android:text="Clearance စောင့်နေ"
                 android:textSize="13sp"
-                android:textColor="#FFC400" />
+                android:textColor="#8A6100" />
             <TextView
                 android:id="@+id/chipTurnstile"
                 android:layout_width="0dp"
@@ -51,10 +50,10 @@
                 android:layout_marginStart="8dp"
                 android:gravity="center"
                 android:padding="8dp"
-                android:background="#141416"
+                android:background="#FFFFFF"
                 android:text="Turnstile စောင့်နေ"
                 android:textSize="13sp"
-                android:textColor="#FFC400" />
+                android:textColor="#8A6100" />
         </LinearLayout>
     </LinearLayout>
 
@@ -73,7 +72,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:gravity="center"
-            android:background="#0A0A0B"
+            android:background="#EEF1F6"
             android:padding="32dp">
             <TextView
                 android:id="@+id/loadingText"
@@ -81,7 +80,7 @@
                 android:layout_height="wrap_content"
                 android:text="Loading..."
                 android:textSize="14sp"
-                android:textColor="#94A3B8"
+                android:textColor="#64748B"
                 android:layout_marginBottom="16dp" />
             <LinearLayout
                 android:id="@+id/loadingBarContainer"
@@ -96,7 +95,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:gravity="center"
-            android:background="#0A0A0B"
+            android:background="#EEF1F6"
             android:padding="32dp"
             android:visibility="gone">
             <TextView
@@ -105,7 +104,7 @@
                 android:layout_height="wrap_content"
                 android:text="Error"
                 android:textSize="15sp"
-                android:textColor="#FCA5A5"
+                android:textColor="#B3261E"
                 android:gravity="center"
                 android:layout_marginBottom="20dp" />
             <Button
@@ -113,7 +112,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="↻ ပြန်စမ်း (Retry)"
-                android:textColor="#0A0A0B"
+                android:textColor="#FFFFFF"
                 android:background="@drawable/bg_btn_accent"
                 android:stateListAnimator="@null" />
             <Button
@@ -122,7 +121,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:text="← Back"
-                android:textColor="#94A3B8"
+                android:textColor="#64748B"
                 android:background="@drawable/bg_btn_ghost"
                 android:stateListAnimator="@null" />
         </LinearLayout>
@@ -132,11 +131,48 @@
         android:id="@+id/logText"
         android:layout_width="match_parent"
         android:layout_height="130dp"
-        android:background="#141416"
+        android:background="#101828"
         android:padding="10dp"
         android:textSize="10sp"
         android:fontFamily="monospace"
-        android:textColor="#A1A1AA"
+        android:textColor="#D0D5DD"
         android:gravity="bottom"
-        android:text="Log — tap to copy" />
+        android:visibility="gone"
+        android:text="Log" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="#101828"
+        android:padding="10dp">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="📋 Log"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="All ▾"
+            android:padding="6dp"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+        <Button
+            android:id="@+id/logShowBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Show"
+            android:textSize="12sp" />
+        <Button
+            android:id="@+id/logCopyBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Copy"
+            android:textSize="12sp" />
+    </LinearLayout>
 </LinearLayout>
