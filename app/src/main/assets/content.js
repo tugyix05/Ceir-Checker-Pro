@@ -640,12 +640,7 @@ function setHtml(html) {
   document.getElementById('cxr-in').innerHTML = html;
 }
 function headerHtml(sub) {
-  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">'
-    + '<div style="width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#2456D6,#0EA5E9);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">C</div>'
-    + '<div><div style="font-size:19px;font-weight:800;line-height:1.1;color:#0B1220">CEIR Checker</div>'
-    + '<div style="font-size:11px;color:#64748B;letter-spacing:.6px">PANEL ONLY \u00b7 ' + esc(String(sub || 'secure check').toUpperCase()) + '</div></div>'
-    + '<span style="margin-left:auto;background:#E7F6EC;color:#137333;border-radius:999px;padding:5px 11px;font-size:11px;font-weight:700">\u25cf READY</span></div>'
-    + '<div style="display:flex;background:#fff;border-radius:999px;padding:4px;margin:16px 0;box-shadow:0 2px 12px rgba(15,40,90,.08)">'
+  return '<div style="display:flex;background:#fff;border-radius:999px;padding:4px;margin:4px 0 16px;box-shadow:0 2px 12px rgba(15,40,90,.08)">'
     + '<span style="flex:1;text-align:center;background:linear-gradient(135deg,#2456D6,#1D4ED8);color:#fff;border-radius:999px;padding:9px;font-size:13px;font-weight:700">1 \u00b7 Check</span>'
     + '<span style="flex:1;text-align:center;padding:9px;font-size:13px;color:#64748B">2 \u00b7 Register</span>'
     + '<span style="flex:1;text-align:center;padding:9px;font-size:13px;color:#64748B">3 \u00b7 Pay</span></div>';

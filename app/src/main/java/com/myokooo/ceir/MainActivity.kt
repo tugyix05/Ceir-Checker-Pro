@@ -270,29 +270,51 @@ class MainActivity : AppCompatActivity() {
 
     /** Clearance first, then Turnstile. Native panel covers the page the
      *  whole time; the original site is never shown. */
+    private var clearanceStartMs = 0L
+    private var clearanceTapShown = false
     private fun waitClearanceThenBoot(attempt: Int) {
         if (booted) return
-        if (attempt == 0) mark("t_clearance_start", "\"cookie_present_before\":${clearanceCookie()},\"fresh\":true")
+        if (attempt == 0) {
+            clearanceStartMs = SystemClock.elapsedRealtime()
+            mark("t_clearance_start", "\"cookie_present_before\":${clearanceCookie()},\"fresh\":true")
+        }
+        // REAL clearance: boot ONLY when cf_clearance cookie actually present.
+        // v1.5 bug: booted when title was not challenge even with no cookie
+        // (cookie_present=false, duration 0) -> verify 403.
+        if (clearanceCookie()) {
+            booted = true
+            val dur = SystemClock.elapsedRealtime() - clearanceStartMs
+            mark("t_clearance_ok", "\"cookie_present\":true,\"duration_ms\":$dur")
+            mark("t_clearance_tap", "\"required\":$clearanceTapShown")
+            runOnUiThread {
+                findViewById<TextView>(R.id.chipClearance).text = "✓ Clearance"
+                loadingPanel.visibility = View.GONE
+            }
+            injectContentJs()
+            sendImeisToJs()
+            return
+        }
+        if (attempt >= 60) {
+            mark("t_clearance_timeout", "\"cookie_present\":false,\"waited_ms\":${SystemClock.elapsedRealtime() - clearanceStartMs}")
+            showNativeError("Clearance မရဘူး — WiFi/data စစ်ပြီး Retry နှိပ်ပါ")
+            return
+        }
         webView.evaluateJavascript("document.title") { title ->
             if (booted) return@evaluateJavascript
             val challenge = title != null && title.contains("Just a moment", true)
-            if (!challenge || clearanceCookie()) {
-                booted = true
-                mark("t_clearance_ok", "\"cookie_present\":${clearanceCookie()},\"duration_ms\":${attempt * 1000}")
-                mark("t_clearance_tap", "\"required\":false")
-                runOnUiThread {
-                    findViewById<TextView>(R.id.chipClearance).text = "✓ Clearance"
+            runOnUiThread {
+                loadingText.text = if (challenge) "Clearance စောင့်နေ... ${attempt}s" else "Clearance cookie စောင့်နေ... ${attempt}s"
+                // Manual challenge: after 6s reveal tap area inside panel frame
+                // (native header + log bar stay; site page itself never shown
+                // as a page, only the challenge tap area).
+                if (challenge && attempt >= 6 && !clearanceTapShown) {
+                    clearanceTapShown = true
+                    mark("t_clearance_tap", "\"required\":true,\"waited_ms\":${attempt * 1000}")
                     loadingPanel.visibility = View.GONE
+                    webView.bringToFront()
                 }
-                injectContentJs()
-                sendImeisToJs()
-            } else if (attempt >= 45) {
-                mark("t_clearance_tap", "\"required\":true,\"waited_ms\":${attempt * 1000}")
-                showNativeError("Clearance မကျော်ဘူး — VPN ဖွင့်ပြီး ပြန်စမ်းပါ")
-            } else {
-                runOnUiThread { loadingText.text = "Clearance စောင့်နေ... ${attempt}s" }
-                Handler(Looper.getMainLooper()).postDelayed({ waitClearanceThenBoot(attempt + 1) }, 1000)
             }
+            Handler(Looper.getMainLooper()).postDelayed({ waitClearanceThenBoot(attempt + 1) }, 1000)
         }
     }
 
