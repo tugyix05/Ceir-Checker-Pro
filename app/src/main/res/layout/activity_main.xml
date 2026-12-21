@@ -7,7 +7,8 @@
     <WebView
         android:id="@+id/webView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        android:layout_marginTop="48dp" />
 
     <!-- Loading -->
     <LinearLayout
@@ -89,4 +90,28 @@
             android:stateListAnimator="@null" />
     </LinearLayout>
 
+
+    <!-- CEIR TEST: UA mode toggle bar (always visible, front) -->
+    <LinearLayout
+        android:id="@+id/uaBar"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_gravity="top"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="#141416"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <TextView
+            android:id="@+id/uaModeLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="UA: A"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#FFC400" />
+        <Button android:id="@+id/uaBtnA" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="A wv-strip" android:textSize="11sp" />
+        <Button android:id="@+id/uaBtnB" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="B Pixel8" android:textSize="11sp" />
+        <Button android:id="@+id/uaBtnC" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="C default" android:textSize="11sp" />
+    </LinearLayout>
 </FrameLayout>

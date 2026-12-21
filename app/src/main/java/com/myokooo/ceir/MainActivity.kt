@@ -64,8 +64,29 @@ class MainActivity : AppCompatActivity() {
     private var imeiSent = false
     private var booted = false
 
-    /** Chrome-like UA with the WebView "; wv" marker stripped (Cloudflare 403 test). */
+    /** CEIR TEST: selected UA sent to WebView + nativeApi. */
     private var chromeUA: String = ""
+    private var uaMode: String = "A"
+    private var checkStartMs: Long = 0L
+
+    private fun uaForMode(mode: String, defaultUA: String): String = when (mode) {
+        // B: Help Check method — full fake Pixel 8 / Chrome Mobile UA
+        "B" -> "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+        // C: untouched default WebView UA (control)
+        "C" -> defaultUA
+        // A: shipped method — real UA, only "; wv" stripped
+        else -> defaultUA.replace("; wv", "")
+    }
+
+    private fun testLog(msg: String) {
+        Log.d("CEIR", "TEST $msg")
+        runOnUiThread {
+            val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+            logLines.add("[$ts] TEST $msg")
+            if (logLines.size > 80) logLines.removeAt(0)
+            if (::logText.isInitialized) logText.text = logLines.takeLast(12).joinToString("\n")
+        }
+    }
 
     private val okHttp = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -115,12 +136,13 @@ class MainActivity : AppCompatActivity() {
                 databaseEnabled = true
                 allowFileAccess = true
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                // Strip the "; wv" WebView marker → Chrome-like UA (Cloudflare 403 test).
-                // Keeps the real Chrome version; only the marker is removed.
+                // CEIR TEST: UA mode A/B/C from prefs (default A = shipped method)
+                val prefs = getSharedPreferences("ceir_test", MODE_PRIVATE)
+                uaMode = prefs.getString("ua_mode", "A") ?: "A"
                 val defaultUA = userAgentString
-                chromeUA = defaultUA.replace("; wv", "")
+                chromeUA = uaForMode(uaMode, defaultUA)
                 userAgentString = chromeUA
-                Log.d("CEIR", "UA wv stripped: ${!chromeUA.contains("; wv")}")
+                Log.d("CEIR", "TEST UA mode=$uaMode wv=${chromeUA.contains("; wv")}")
             }
 
             android.webkit.CookieManager.getInstance().setAcceptCookie(true)
@@ -163,6 +185,36 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            // CEIR TEST: UA toggle bar wiring
+            val uaLabel = findViewById<TextView>(R.id.uaModeLabel)
+            uaLabel.text = "UA: $uaMode"
+            fun switchMode(mode: String) {
+                if (mode == uaMode) { testLog("UA mode=$mode (already)"); return }
+                uaMode = mode
+                getSharedPreferences("ceir_test", MODE_PRIVATE).edit().putString("ua_mode", mode).apply()
+                uaLabel.text = "UA: $mode"
+                val def = android.webkit.WebSettings.getDefaultUserAgent(this)
+                chromeUA = uaForMode(mode, def)
+                webView.settings.userAgentString = chromeUA
+                // Clean slate per mode: drop cookies/cache so clearance from the
+                // previous mode cannot carry the next run.
+                android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                android.webkit.CookieManager.getInstance().flush()
+                webView.clearCache(true)
+                booted = false; imeiSent = false
+                loadingPanel.visibility = View.VISIBLE
+                errorPanel.visibility = View.GONE
+                startLoadingBarAnimation()
+                checkStartMs = SystemClock.elapsedRealtime()
+                testLog("UA switch mode=$mode cookies+cache cleared, reload")
+                webView.loadUrl(CEIR_URL)
+            }
+            findViewById<Button>(R.id.uaBtnA).setOnClickListener { switchMode("A") }
+            findViewById<Button>(R.id.uaBtnB).setOnClickListener { switchMode("B") }
+            findViewById<Button>(R.id.uaBtnC).setOnClickListener { switchMode("C") }
+
+            checkStartMs = SystemClock.elapsedRealtime()
+            testLog("check start mode=$uaMode")
             webView.loadUrl(CEIR_URL)
 
             // Fix E: preload tac.json natively in the background (parallel with page load)
@@ -201,7 +253,7 @@ class MainActivity : AppCompatActivity() {
     private fun logClearanceOnce() {
         try {
             val cookies = android.webkit.CookieManager.getInstance().getCookie("https://ceir.gov.mm")
-            Log.d("CEIR", "cf_clearance present: ${cookies != null && cookies.contains("cf_clearance")}")
+            testLog("clearance present=${cookies != null && cookies.contains("cf_clearance")} mode=$uaMode")
         } catch (e: Exception) {
             Log.d("CEIR", "cf_clearance check failed")
         }
@@ -516,6 +568,7 @@ class MainActivity : AppCompatActivity() {
                         ""
                     }
                     Log.d("CEIR", "nativeApi $method $path → ${resp.code}")
+                    if (resp.code == 403) testLog("403 on $path mode=$uaMode (clearance needed)")
                     JSONObject()
                         .put("status", resp.code)
                         .put("ok", resp.isSuccessful)
@@ -534,13 +587,13 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun onResult(json: String) {
-            Log.d("CEIR", "Result received")
+            testLog("result ok mode=$uaMode elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms")
             runOnUiThread { onResultReceived(json) }
         }
 
         @JavascriptInterface
         fun onError(message: String) {
-            Log.e("CEIR", "onError: $message")
+            testLog("result error mode=$uaMode elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms msg=$message")
             // content.js က overlay မှာ error card ပြပြီးသား — native loading ပဲ ဖျောက်
             runOnUiThread {
                 stopLoadingBarAnimation()
@@ -570,6 +623,7 @@ class MainActivity : AppCompatActivity() {
                     loadingPanel.visibility = View.GONE
                     webView.visibility = View.VISIBLE
                     webView.bringToFront()
+                    findViewById<View>(R.id.uaBar).bringToFront()
                 } else if (loadingPanel.visibility == View.VISIBLE) {
                     loadingText.text = message
                 } else {
