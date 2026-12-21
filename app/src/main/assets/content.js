@@ -15,6 +15,21 @@
 })();
 
 var API_BASE = 'https://ceir.gov.mm';
+// CEIR PANEL markers (JSON lines, never IMEI/token value)
+var __markT0 = null;
+function mark(name, fields) {
+  try {
+    var now = (window.performance && performance.now) ? performance.now() : Date.now();
+    if (__markT0 == null) __markT0 = now;
+    var o = { marker: name, t: Math.round(now - __markT0), visibility: document.visibilityState || 'visible' };
+    if (fields) for (var k in fields) o[k] = fields[k];
+    console.log('[CEIR-MARK] ' + JSON.stringify(o));
+  } catch (e) {}
+}
+function setChip(id, text, ok) {
+  try { var el = document.getElementById(id); if (el) { el.textContent = text; el.style.color = ok ? '#4ADE80' : '#FFC400'; } } catch (e) {}
+  try { if (typeof Android !== 'undefined' && Android.onPanelState) Android.onPanelState(id, text, !!ok); } catch (e) {}
+}
 
 var TS_ACTIONS = {
   'VerifyNonInteractive': 'verify-device',
@@ -241,26 +256,34 @@ function ensureWidgetSlot(action, slot) {
       : Promise.resolve();
     start.then(function () { return findSitekeyAsync(action); }).then(function (key) {
       if (!key) { resolve(false); return; }
+      // PANEL: one visible widget at a time, full size, inside the panel.
+      for (var ok2 in tsWidgets) { if (ok2 !== k) { var p2 = ok2.split('#'); forgetWidgetSlot(p2[0], parseInt(p2[1] || '0', 10)); } }
+      var slotEl = document.getElementById('cxr-ts-slot');
+      if (!slotEl) { showLoading('Checking IMEI...'); slotEl = document.getElementById('cxr-ts-slot'); }
       var holder = document.createElement('div');
-      holder.style.cssText = 'position:fixed;left:-20px;top:-20px;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;'; holder.setAttribute('data-ceir-own','1');
-      document.body.appendChild(holder);
+      holder.style.cssText = 'width:300px;height:65px;margin:10px auto;';
+      holder.setAttribute('data-ext-widget', '1');
+      (slotEl || document.body).appendChild(holder);
+      mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 300, rect_h: 65, appearance: 'always', sitekey_src: 'per-action' });
       console.log('[CEIR] marker holder-created action=' + action + ' slot=' + slot + ' rect=' + holder.getBoundingClientRect().width + 'x' + holder.getBoundingClientRect().height);
       tsHolders[k] = holder;
       try {
         var wid = window.turnstile.render(holder, {
           sitekey: key, action: action,
-          theme: 'auto', appearance: 'interaction-only', execution: 'execute', size: 'invisible',
-          callback: function (t) { console.log('[CEIR] marker callback action=' + action + ' slot=' + slot + ' tokenLen=' + String(t||'').length); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); },
+          theme: 'auto', appearance: 'always', execution: 'execute', size: 'normal',
+          callback: function (t) { mark('t_token_ok', { widget_id: k, token_len: String(t||'').length }); setChip('cxr-chip-ts', '✓ Turnstile', true); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); },
           'before-interactive-callback': function () {
             console.log('[CEIR] turnstile interaction needed action=' + action + ' slot=' + slot);
-            try { setLoadMsg('Turnstile နှိပ်ပေးပါ'); progress('Turnstile နှိပ်ပေးပါ'); } catch (e) {}
+            mark('t_clearance_tap', { required: false, widget_id: k, note: 'turnstile-manual' });
+            try { setLoadMsg('အပေါ်က checkbox ကို နှိပ်ပေးပါ'); progress('Turnstile နှိပ်ပေးပါ'); setChip('cxr-chip-ts', 'Turnstile နှိပ်ပေးပါ', false); } catch (e) {}
             if (tsExtendByKey[k]) tsExtendByKey[k]();
           },
           'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); try { progress('Verifying IMEI(s)...'); } catch (e) {} },
-          'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null); },
+          'error-callback': function (code) { mark('t_token_err', { widget_id: k, code: String(code) }); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null); },
           'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); }
         });
         tsWidgets[k] = wid;
+        mark('t_widget_ready', { widget_id: k, ready: true });
         console.log('[CEIR] marker widget-rendered action=' + action + ' slot=' + slot + ' wid=' + wid);
         resolve(true);
       } catch (e) { console.log('[CEIR] marker render-error action=' + action + ' err=' + ((e&&e.message)||e)); resolve(false); }
@@ -278,7 +301,7 @@ function tokenForSlot(action, slot) {
       if (to) clearTimeout(to);
       to = setTimeout(function () {
         try { window.turnstile.reset(wid); } catch (e) {}
-        console.log('[CEIR] marker token-timeout action=' + action + ' slot=' + slot); finish(null, new Error('token timeout (' + k + ')'));
+        mark('t_token_err', { widget_id: k, code: 'timeout' }); finish(null, new Error('token timeout (' + k + ')'));
       }, ms);
     }
     armTimeout(25000);
@@ -309,7 +332,7 @@ function tokenForSlot(action, slot) {
       try { window.turnstile.reset(wid); } catch (e) {}
       setTimeout(function () {
         if (done) return;
-        console.log('[CEIR] marker execute action=' + action + ' slot=' + slot);
+        mark('t_execute', { widget_id: k, attempt: 1 });
         try { window.turnstile.execute(wid); } catch (e) { console.log('[CEIR] marker execute-error ' + ((e&&e.message)||e)); finish(null, e); }
       }, 300);
     }, 100);
@@ -339,6 +362,7 @@ function backoffMs(attempt) {
 // The fresh single-use Turnstile token is still solved here per call and passed
 // as an argument — it is never logged. Returns the same shape apiCall expects.
 function nativeApiCall(method, path, token, body) {
+  mark('t_verify_start', { sent_by: 'panel', action: path });
   return new Promise(function (resolve) {
     var out = null;
     try {
@@ -348,6 +372,7 @@ function nativeApiCall(method, path, token, body) {
         text: 'nativeApi failed: ' + ((e && e.message) || e), path: path });
       return;
     }
+    mark(out.ok ? 't_verify_ok' : 't_verify_err', { sent_by: 'panel', status: out.status, action: path });
     console.log('[CEIR] marker api-response path=' + path + ' status=' + out.status);
     resolve({ status: out.status, ok: out.ok, statusText: '',
       text: (out && out.text) || '', path: path });
@@ -517,16 +542,21 @@ function verifyEachSingle(imeis) {
   progress('Verifying ' + imeis.length + ' IMEI(s)...');
   setLoadMsg('Verifying IMEI(s)...');
   console.log('[CEIR] stage: verify-start n=' + imeis.length);
-  var jobs = imeis.map(function (imei, idx) {
-    return verifyOne(imei, idx, 1).then(function (one) {
-      return { idx: idx, one: one };
-    }, function (e) {
-      var ne = new Error('IMEI ' + (idx + 1) + ' (' + shortImei(imei) + '): ' + ((e && e.message) || e));
-      try { if (e && e.diagText) ne.diagText = e.diagText; } catch (x) {}
-      throw ne;
+  // PANEL: sequential tokens — one visible widget, one IMEI at a time.
+  var jobs = [];
+  var chain = Promise.resolve();
+  imeis.forEach(function (imei, idx) {
+    chain = chain.then(function () {
+      return verifyOne(imei, 0, 1).then(function (one) {
+        jobs.push({ idx: idx, one: one });
+      }, function (e) {
+        var ne = new Error('IMEI ' + (idx + 1) + ': ' + ((e && e.message) || e));
+        try { if (e && e.diagText) ne.diagText = e.diagText; } catch (x) {}
+        throw ne;
+      });
     });
   });
-  return Promise.all(jobs).then(function (pairs) {
+  return chain.then(function () { var pairs = jobs;
     pairs.sort(function (a, b) { return a.idx - b.idx; });
     console.log('[CEIR] stage: verify-done');
     return pairs.map(function (p) { return p.one; });
@@ -605,8 +635,14 @@ function headerHtml(sub) {
   return '<div class="cxr-h"><h1>CEIR <span>Checker</span></h1><p>' + esc(sub || '') + '</p></div>';
 }
 function showLoading(msg) {
-  setHtml(headerHtml('checking...')
-    + '<div class="cxr-load"><div class="cxr-spin"></div><div id="cxr-loadmsg">' + esc(msg || 'Checking...') + '</div></div>');
+  var im = window.__cxr_imei_mask || '';
+  setHtml(headerHtml('panel only')
+    + (im ? '<div class="cxr-card"><div style="font-size:12px;color:#94A3B8">IMEI</div><div style="font-size:17px;letter-spacing:1px">' + esc(im) + '</div></div>' : '')
+    + '<div style="display:flex;gap:8px;margin-bottom:12px">'
+    + '<div id="cxr-chip-clear" style="flex:1;text-align:center;background:#141416;border-radius:10px;padding:9px;font-size:13px;color:#FFC400">Clearance စောင့်နေ</div>'
+    + '<div id="cxr-chip-ts" style="flex:1;text-align:center;background:#141416;border-radius:10px;padding:9px;font-size:13px;color:#FFC400">Turnstile စောင့်နေ</div></div>'
+    + '<div class="cxr-card" style="text-align:center"><div style="font-size:13px;color:#94A3B8">Manual လိုရင် ဒီ checkbox ကို နှိပ်ပါ</div><div id="cxr-ts-slot"></div></div>'
+    + '<div class="cxr-load" style="padding:18px"><div class="cxr-spin"></div><div id="cxr-loadmsg">' + esc(msg || 'Checking...') + '</div></div>');
 }
 function setLoadMsg(m) {
   var el = document.getElementById('cxr-loadmsg');
@@ -638,6 +674,7 @@ window.__cxr_copyDiag = function (btn) {
   } catch (e) {}
 };
 window.__cxr_back = function () { try { Android.goBack(); } catch (e) {} };
+window.__cxr_retry = function () { try { Android.retryCheck(); } catch (e) {} };
 function buttonsHtml() {
   return '<div class="cxr-row2">'
     + '<button class="cxr-btn cxr-bd" onclick="__cxr_back()">← Back</button>'
@@ -711,7 +748,8 @@ function renderError(msg, diagText) {
       + '<button class="cxr-copy" onclick="__cxr_copyDiag(this)">📋 Copy diagnostics</button></div>';
   }
   setHtml(headerHtml('error')
-    + '<div class="cxr-err">⚠️ ' + esc(msg) + '</div>'
+    + '<div class="cxr-err">⚠️ ' + esc(msg) + '<div style="margin-top:8px;font-size:13px">WiFi/data စစ်ပါ။ မရရင် VPN ဖွင့်ပြီး ပြန်စမ်းပါ။</div></div>'
+    + '<button class="cxr-btn cxr-bp" onclick="__cxr_retry()">↻ ပြန်စမ်း (Retry)</button>'
     + d
     + buttonsHtml());
 }
@@ -736,7 +774,9 @@ function doCheck(imei1, imei2) {
   if (imei2) imeis.push(String(imei2));
   if (!imeis.length) return Promise.reject(new Error('IMEI မရှိ'));
 
+  window.__cxr_imei_mask = imeis.map(function (x) { return x.slice(0, 2) + '••••••••••' + x.slice(-3); }).join('  ');
   showLoading('Checking IMEI...');
+  setChip('cxr-chip-clear', '✓ Clearance', true);
   progress('Checking IMEI...');
   console.log('[CEIR] stage: check-start');
 
@@ -746,13 +786,7 @@ function doCheck(imei1, imei2) {
     // Fix D: pre-mint the device-data token NOW, in parallel with the Verifies,
     // so the unpaid path doesn't pay another full token round-trip afterwards.
     // If the pre-mint fails, finishUnpaid falls back to a queued mint.
-    var deviceTokenP = freshTokenSlot('device-data', 0).then(function (t) {
-      console.log('[CEIR] stage: device-token-preminted len=' + (t ? String(t.length) : 'null'));
-      return t;
-    }, function (e) {
-      console.log('[CEIR] stage: device-token-premint failed: ' + ((e && e.message) || e));
-      return null;
-    });
+    var deviceTokenP = null; // sequential: device-data token minted after verifies
     // Paid-status ground truth: single IMEI/Verify per IMEI (VNI paymentState is unreliable).
     return verifyEachSingle(imeis).then(function (resolved) {
       return { resolved: resolved, deviceTokenP: deviceTokenP };

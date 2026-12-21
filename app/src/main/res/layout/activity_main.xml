@@ -1,139 +1,142 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- CEIR PANEL: everything inside the app panel. Original site never shown:
+     native header on top, WebView (overlay-covered) in the middle, log bottom. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     android:background="#0A0A0B">
 
-    <WebView
-        android:id="@+id/webView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginTop="96dp" />
-
-    <!-- Loading -->
     <LinearLayout
-        android:id="@+id/loadingPanel"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:gravity="center"
-        android:background="#0A0A0B"
-        android:padding="32dp"
-        android:visibility="gone">
-
+        android:padding="14dp">
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="CEIR Checker"
-            android:textSize="22sp"
+            android:text="CEIR Checker — Panel"
+            android:textSize="19sp"
             android:textStyle="bold"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="8dp" />
-
+            android:textColor="#FFFFFF" />
         <TextView
-            android:id="@+id/loadingText"
+            android:id="@+id/panelImei"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Loading..."
-            android:textSize="14sp"
-            android:textColor="#94A3B8"
-            android:layout_marginBottom="16dp" />
-
-        <TextView
-            android:id="@+id/logText"
+            android:text="—"
+            android:textSize="15sp"
+            android:textColor="#F1F5F9"
+            android:layout_marginTop="4dp" />
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="180dp"
-            android:layout_marginTop="20dp"
-            android:background="#141416"
-            android:padding="10dp"
-            android:textSize="10sp"
-            android:fontFamily="monospace"
-            android:textColor="#A1A1AA"
-            android:gravity="bottom"
-            android:text="Log — tap to copy" />
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="10dp">
+            <TextView
+                android:id="@+id/chipClearance"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="8dp"
+                android:background="#141416"
+                android:text="Clearance စောင့်နေ"
+                android:textSize="13sp"
+                android:textColor="#FFC400" />
+            <TextView
+                android:id="@+id/chipTurnstile"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:gravity="center"
+                android:padding="8dp"
+                android:background="#141416"
+                android:text="Turnstile စောင့်နေ"
+                android:textSize="13sp"
+                android:textColor="#FFC400" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <WebView
+            android:id="@+id/webView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
         <LinearLayout
-            android:id="@+id/loadingBarContainer"
+            android:id="@+id/loadingPanel"
             android:layout_width="match_parent"
-            android:layout_height="10dp"
-            android:orientation="horizontal" />
-    </LinearLayout>
-
-    <!-- Error fallback -->
-    <LinearLayout
-        android:id="@+id/errorPanel"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:background="#0A0A0B"
-        android:padding="32dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/errorText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Error"
-            android:textSize="15sp"
-            android:textColor="#FCA5A5"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
             android:gravity="center"
-            android:layout_marginBottom="20dp" />
+            android:background="#0A0A0B"
+            android:padding="32dp">
+            <TextView
+                android:id="@+id/loadingText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Loading..."
+                android:textSize="14sp"
+                android:textColor="#94A3B8"
+                android:layout_marginBottom="16dp" />
+            <LinearLayout
+                android:id="@+id/loadingBarContainer"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:orientation="horizontal" />
+        </LinearLayout>
 
-        <Button
-            android:id="@+id/errorBackBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="← Back"
-            android:textColor="#94A3B8"
-            android:background="@drawable/bg_btn_ghost"
-            android:stateListAnimator="@null" />
-    </LinearLayout>
+        <LinearLayout
+            android:id="@+id/errorPanel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="#0A0A0B"
+            android:padding="32dp"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/errorText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Error"
+                android:textSize="15sp"
+                android:textColor="#FCA5A5"
+                android:gravity="center"
+                android:layout_marginBottom="20dp" />
+            <Button
+                android:id="@+id/errorRetryBtn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="↻ ပြန်စမ်း (Retry)"
+                android:textColor="#0A0A0B"
+                android:background="@drawable/bg_btn_accent"
+                android:stateListAnimator="@null" />
+            <Button
+                android:id="@+id/errorBackBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="← Back"
+                android:textColor="#94A3B8"
+                android:background="@drawable/bg_btn_ghost"
+                android:stateListAnimator="@null" />
+        </LinearLayout>
+    </FrameLayout>
 
-
-    <!-- CEIR TEST: UA mode toggle bar (always visible, front) -->
-    <LinearLayout
-        android:id="@+id/uaBar"
+    <TextView
+        android:id="@+id/logText"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_gravity="top"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
+        android:layout_height="130dp"
         android:background="#141416"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp">
-        <TextView
-            android:id="@+id/uaModeLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="UA: A"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:textColor="#FFC400" />
-        <Button android:id="@+id/uaBtnA" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="A wv-strip" android:textSize="11sp" />
-        <Button android:id="@+id/uaBtnB" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="B Pixel8" android:textSize="11sp" />
-        <Button android:id="@+id/uaBtnC" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="C default" android:textSize="11sp" />
-    </LinearLayout>
-
-    <!-- CEIR TEST: ALTCHA native check bar -->
-    <LinearLayout
-        android:id="@+id/altchaBar"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_gravity="top"
-        android:layout_marginTop="48dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:background="#1A1A1C"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp">
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="ALTCHA:"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:textColor="#FFC400" />
-        <Button android:id="@+id/altchaBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="ALTCHA CHECK (native, no Turnstile)" android:textSize="12sp" />
-    </LinearLayout>
-</FrameLayout>
+        android:padding="10dp"
+        android:textSize="10sp"
+        android:fontFamily="monospace"
+        android:textColor="#A1A1AA"
+        android:gravity="bottom"
+        android:text="Log — tap to copy" />
+</LinearLayout>

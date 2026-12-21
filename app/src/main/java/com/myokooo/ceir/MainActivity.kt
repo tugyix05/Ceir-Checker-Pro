@@ -73,14 +73,8 @@ class MainActivity : AppCompatActivity() {
     private var uaMode: String = "A"
     private var checkStartMs: Long = 0L
 
-    private fun uaForMode(mode: String, defaultUA: String): String = when (mode) {
-        // B: Help Check method — full fake Pixel 8 / Chrome Mobile UA
-        "B" -> "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-        // C: untouched default WebView UA (control)
-        "C" -> defaultUA
-        // A: shipped method — real UA, only "; wv" stripped
-        else -> defaultUA.replace("; wv", "")
-    }
+    // PANEL: real UA only, "; wv" stripped. No fake UA, cookies never cleared.
+    private fun uaForMode(mode: String, defaultUA: String): String = defaultUA.replace("; wv", "")
 
     private fun testLog(msg: String) {
         Log.d("CEIR", "TEST $msg")
@@ -142,7 +136,7 @@ class MainActivity : AppCompatActivity() {
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                 // CEIR TEST: UA mode A/B/C from prefs (default A = shipped method)
                 val prefs = getSharedPreferences("ceir_test", MODE_PRIVATE)
-                uaMode = prefs.getString("ua_mode", "A") ?: "A"
+                uaMode = "A"
                 val defaultUA = userAgentString
                 chromeUA = uaForMode(uaMode, defaultUA)
                 userAgentString = chromeUA
@@ -170,12 +164,7 @@ class MainActivity : AppCompatActivity() {
                     // (2026-09-30) The 25s cf_clearance gate was REMOVED: phone logs
                     // proved the native OkHttp bridge succeeds without the cookie,
                     // so waiting up to 25s for it was pure latency.
-                    if (!booted) {
-                        booted = true
-                        logClearanceOnce()
-                        injectContentJs()
-                        sendImeisToJs()
-                    }
+                    if (!booted) waitClearanceThenBoot(0)
                 }
 
                 override fun onReceivedError(
@@ -189,43 +178,19 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // CEIR TEST: UA toggle bar wiring
-            val uaLabel = findViewById<TextView>(R.id.uaModeLabel)
-            uaLabel.text = "UA: $uaMode"
-            fun switchMode(mode: String) {
-                if (mode == uaMode) { testLog("UA mode=$mode (already)"); return }
-                uaMode = mode
-                getSharedPreferences("ceir_test", MODE_PRIVATE).edit().putString("ua_mode", mode).apply()
-                uaLabel.text = "UA: $mode"
-                val def = android.webkit.WebSettings.getDefaultUserAgent(this)
-                chromeUA = uaForMode(mode, def)
-                webView.settings.userAgentString = chromeUA
-                // Clean slate per mode: drop cookies/cache so clearance from the
-                // previous mode cannot carry the next run.
-                android.webkit.CookieManager.getInstance().removeAllCookies(null)
-                android.webkit.CookieManager.getInstance().flush()
-                webView.clearCache(true)
-                booted = false; imeiSent = false
-                loadingPanel.visibility = View.VISIBLE
-                errorPanel.visibility = View.GONE
-                startLoadingBarAnimation()
-                checkStartMs = SystemClock.elapsedRealtime()
-                testLog("UA switch mode=$mode cookies+cache cleared, reload")
-                webView.loadUrl(CEIR_URL)
-            }
-            findViewById<Button>(R.id.uaBtnA).setOnClickListener { switchMode("A") }
-            findViewById<Button>(R.id.uaBtnB).setOnClickListener { switchMode("B") }
-            findViewById<Button>(R.id.uaBtnC).setOnClickListener { switchMode("C") }
-            findViewById<Button>(R.id.altchaBtn).setOnClickListener { runAltchaCheck() }
-
             checkStartMs = SystemClock.elapsedRealtime()
-            testLog("check start mode=$uaMode")
+            mark("run_start", "\"page_origin\":\"app-webview-panel\",\"tab_active\":true,\"net_type\":\"" + netType() + "\",\"vpn_on\":" + vpnOn())
+            testLog("panel check start")
             webView.loadUrl(CEIR_URL)
 
             // Fix E: preload tac.json natively in the background (parallel with page load)
             preloadTac()
 
             errorBackBtn.setOnClickListener { goBackToScanner() }
+            findViewById<Button>(R.id.errorRetryBtn).setOnClickListener { WebAppInterface().retryCheck() }
+            val mask = listOfNotNull(pendingImei1, pendingImei2).filter { it.isNotBlank() }
+                .joinToString("  ") { it.take(2) + "••••••••••" + it.takeLast(3) }
+            findViewById<TextView>(R.id.panelImei).text = mask.ifEmpty { "—" }
 
             scheduleSync()
 
@@ -256,149 +221,63 @@ class MainActivity : AppCompatActivity() {
      * Never blocks — the native bridge works without it (verified 2026-09-30).
      */
 
-    // ================= CEIR TEST: ALTCHA native path =================
-    // Old extension method: server gives a SHA-256 puzzle, app brute-forces
-    // the number in code, solution goes as ?altcha= on IMEI/Verify.
-    // No WebView, no Turnstile, no Kiwi on this path.
-    @Volatile private var altchaRunning = false
 
-    private fun runAltchaCheck() {
-        if (altchaRunning) { testLog("ALTCHA already running"); return }
-        val imeis = listOfNotNull(pendingImei1, pendingImei2).filter { it.isNotBlank() }
-        if (imeis.isEmpty()) { testLog("ALTCHA no IMEI (open via Check/Rescan first)"); return }
-        altchaRunning = true
-        loadingPanel.visibility = View.VISIBLE
-        errorPanel.visibility = View.GONE
-        loadingText.text = "ALTCHA check..."
-        startLoadingBarAnimation()
-        findViewById<View>(R.id.uaBar).bringToFront()
-        findViewById<View>(R.id.altchaBar).bringToFront()
-        Thread {
-            try {
-                altchaAttempt(imeis, 1)
-            } catch (e: Exception) {
-                testLog("ALTCHA error ${e.javaClass.simpleName}: ${e.message}")
-                runOnUiThread { loadingText.text = "ALTCHA error — log ကြည့်ပါ" }
-            } finally {
-                altchaRunning = false
-                runOnUiThread { stopLoadingBarAnimation() }
-            }
-        }.apply { isDaemon = true; start() }
-    }
-
-    private fun altchaHeaders(b: Request.Builder): Request.Builder {
-        b.header("User-Agent", chromeUA.ifEmpty { "Mozilla/5.0" })
-            .header("Accept", "application/json, text/plain, */*")
-            .header("Accept-Language", "en-US,en;q=0.9")
-            .header("Referer", "https://ceir.gov.mm/check-status")
-            .header("Sec-Fetch-Site", "same-origin")
-            .header("Sec-Fetch-Mode", "cors")
-            .header("Sec-Fetch-Dest", "empty")
-        val cookie = try {
-            android.webkit.CookieManager.getInstance().getCookie("https://ceir.gov.mm")
-        } catch (e: Exception) { null }
-        testLog("ALTCHA clearance present=${cookie != null && cookie.contains("cf_clearance")}")
-        if (cookie != null) b.header("Cookie", cookie)
-        return b
-    }
-
-    private fun altchaAttempt(imeis: List<String>, attempt: Int) {
-        val t0 = SystemClock.elapsedRealtime()
-        testLog("ALTCHA start attempt=$attempt n=${imeis.size} mode=$uaMode")
-        // 1) challenge
-        val chReq = altchaHeaders(Request.Builder()
-            .url("https://ceir.gov.mm/openapi/API/Auth/altcha/altcha").get()).build()
-        val (chCode, chText) = okHttp.newCall(chReq).execute().use { it.code to (it.body?.string() ?: "") }
-        testLog("ALTCHA challenge status=$chCode${if (chCode == 403) " (403 blocked)" else ""}")
-        if (chCode != 200) {
-            testLog("ALTCHA result error challenge-http-$chCode body=${chText.take(160)}")
-            runOnUiThread { loadingText.text = "ALTCHA challenge $chCode — log ကြည့်ပါ" }
-            return
+    private fun mark(name: String, fields: String = "") {
+        val line = "{\"marker\":\"$name\",\"t\":${SystemClock.elapsedRealtime() - checkStartMs}" +
+            (if (fields.isEmpty()) "" else ",$fields") + "}"
+        Log.d("CEIR", "[CEIR-MARK] $line")
+        runOnUiThread {
+            logLines.add("[CEIR-MARK] $line")
+            if (logLines.size > 120) logLines.removeAt(0)
+            if (::logText.isInitialized) logText.text = logLines.takeLast(12).joinToString("\n")
         }
-        val ch = JSONObject(chText)
-        val algorithm = ch.optString("algorithm")
-        val challenge = ch.optString("challenge")
-        val maxnumber = ch.optLong("maxnumber", -1)
-        val salt = ch.optString("salt")
-        val signature = ch.optString("signature")
-        testLog("ALTCHA challenge ok algorithm=$algorithm maxnumber=$maxnumber")
-        if (algorithm != "SHA-256" || challenge.isEmpty() || maxnumber < 0) {
-            testLog("ALTCHA result error bad-challenge")
-            return
+    }
+    private fun netType(): String = try {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        when {
+            caps == null -> "unknown"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "data"
+            else -> "unknown"
         }
-        // 2) solve: sha256hex(salt + n) == challenge, parallel chunks
-        val solveStart = SystemClock.elapsedRealtime()
-        val found = AtomicLong(-1)
-        val threads = minOf(Runtime.getRuntime().availableProcessors(), 8).coerceAtLeast(1)
-        val chunk = (maxnumber + 1 + threads - 1) / threads
-        val workers = (0 until threads).map { t ->
-            Thread {
-                val md = MessageDigest.getInstance("SHA-256")
-                val start = t * chunk
-                val end = minOf(start + chunk - 1, maxnumber)
-                var n = start
-                while (n <= end && found.get() < 0) {
-                    val hash = md.digest((salt + n).toByteArray(Charsets.UTF_8))
-                    val hex = StringBuilder(64)
-                    for (byte in hash) hex.append(String.format("%02x", byte))
-                    if (hex.toString() == challenge) { found.set(n); break }
-                    n++
+    } catch (e: Exception) { "unknown" }
+    private fun vpnOn(): Boolean = try {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        cm?.getNetworkCapabilities(cm.activeNetwork)
+            ?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true
+    } catch (e: Exception) { false }
+    private fun clearanceCookie(): Boolean = try {
+        val c = android.webkit.CookieManager.getInstance().getCookie("https://ceir.gov.mm")
+        c != null && c.contains("cf_clearance")
+    } catch (e: Exception) { false }
+
+    /** Clearance first, then Turnstile. Native panel covers the page the
+     *  whole time; the original site is never shown. */
+    private fun waitClearanceThenBoot(attempt: Int) {
+        if (booted) return
+        if (attempt == 0) mark("t_clearance_start", "\"cookie_present_before\":${clearanceCookie()}")
+        webView.evaluateJavascript("document.title") { title ->
+            if (booted) return@evaluateJavascript
+            val challenge = title != null && title.contains("Just a moment", true)
+            if (!challenge || clearanceCookie()) {
+                booted = true
+                mark("t_clearance_ok", "\"cookie_present\":${clearanceCookie()},\"duration_ms\":${attempt * 1000}")
+                mark("t_clearance_tap", "\"required\":false")
+                runOnUiThread {
+                    findViewById<TextView>(R.id.chipClearance).text = "✓ Clearance"
+                    loadingPanel.visibility = View.GONE
                 }
-            }.apply { isDaemon = true; start() }
-        }
-        workers.forEach { it.join() }
-        val took = SystemClock.elapsedRealtime() - solveStart
-        val number = found.get()
-        testLog("ALTCHA solve found=${number >= 0} number=$number took=${took}ms threads=$threads")
-        if (number < 0) {
-            testLog("ALTCHA result error no-solution")
-            runOnUiThread { loadingText.text = "ALTCHA solve မရ — log ကြည့်ပါ" }
-            return
-        }
-        // 3) verify with ?altcha=base64(solution)
-        val solution = JSONObject()
-            .put("algorithm", algorithm)
-            .put("challenge", challenge)
-            .put("number", number)
-            .put("salt", salt)
-            .put("signature", signature)
-            .put("took", took)
-        val param = Base64.encodeToString(solution.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-        val body = JSONArray(imeis).toString()
-            .toRequestBody("application/json; charset=utf-8".toMediaType())
-        val vReq = altchaHeaders(Request.Builder()
-            .url("https://ceir.gov.mm/openapi/API/IMEI/Verify?altcha=" + URLEncoder.encode(param, "UTF-8"))
-            .header("Origin", "https://ceir.gov.mm")
-            .post(body)).build()
-        val (vCode, vText) = okHttp.newCall(vReq).execute().use { it.code to (it.body?.string() ?: "") }
-        testLog("ALTCHA verify status=$vCode${if (vCode == 403) " (403 blocked)" else ""}")
-        if (vCode == 412 && attempt == 1) {
-            testLog("ALTCHA verify 412 re-solve once (ext behaviour)")
-            altchaAttempt(imeis, 2)
-            return
-        }
-        if (vCode != 200) {
-            testLog("ALTCHA result error verify-http-$vCode body=${vText.take(200)}")
-            runOnUiThread { loadingText.text = "ALTCHA verify $vCode — log ကြည့်ပါ" }
-            return
-        }
-        val count = try {
-            val obj = JSONObject(vText)
-            val list = obj.optJSONArray("IMEI_CHECK_LIST")
-            if (list != null) {
-                val keys = if (list.length() > 0) list.getJSONObject(0).keys().asSequence().joinToString(",") else ""
-                testLog("ALTCHA result ok list=${list.length()} keys=$keys")
-                list.length()
+                injectContentJs()
+                sendImeisToJs()
+            } else if (attempt >= 45) {
+                mark("t_clearance_tap", "\"required\":true,\"waited_ms\":${attempt * 1000}")
+                showNativeError("Clearance မကျော်ဘူး — VPN ဖွင့်ပြီး ပြန်စမ်းပါ")
             } else {
-                testLog("ALTCHA result ok no-list keys=${obj.keys().asSequence().joinToString(",")}")
-                0
+                runOnUiThread { loadingText.text = "Clearance စောင့်နေ... ${attempt}s" }
+                Handler(Looper.getMainLooper()).postDelayed({ waitClearanceThenBoot(attempt + 1) }, 1000)
             }
-        } catch (e: Exception) {
-            testLog("ALTCHA result ok unparsed len=${vText.length}")
-            0
         }
-        testLog("ALTCHA done elapsed=${SystemClock.elapsedRealtime() - t0}ms")
-        runOnUiThread { loadingText.text = "ALTCHA OK — result $count ခု (log tap = copy)" }
     }
 
     private fun logClearanceOnce() {
@@ -738,7 +617,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun onResult(json: String) {
-            testLog("result ok mode=$uaMode elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms")
+            mark("run_end", "\"outcome\":\"ok\""); testLog("result ok mode=$uaMode elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms")
             runOnUiThread { onResultReceived(json) }
         }
 
@@ -768,14 +647,11 @@ class MainActivity : AppCompatActivity() {
             Log.d("CEIR", "Progress: $message")
             runOnUiThread {
                 if (message.contains("Turnstile") && message.contains("နှိပ်")) {
-                    // Reveal the WebView so the Turnstile checkbox is clickable;
-                    // the native loading panel was covering it.
+                    // PANEL: checkbox is inside the panel overlay already.
+                    // Never reveal the original page.
                     stopLoadingBarAnimation()
                     loadingPanel.visibility = View.GONE
-                    webView.visibility = View.VISIBLE
-                    webView.bringToFront()
-                    findViewById<View>(R.id.uaBar).bringToFront()
-                    findViewById<View>(R.id.altchaBar).bringToFront()
+                    findViewById<TextView>(R.id.chipTurnstile).text = "Turnstile နှိပ်ပေးပါ"
                 } else if (loadingPanel.visibility == View.VISIBLE) {
                     loadingText.text = message
                 } else {
@@ -786,6 +662,23 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        @JavascriptInterface
+        fun onPanelState(id: String, text: String, ok: Boolean) {
+            runOnUiThread {
+                val chip = if (id.contains("clear")) R.id.chipClearance else R.id.chipTurnstile
+                findViewById<TextView>(chip).text = text
+            }
+        }
+        @JavascriptInterface
+        fun retryCheck() {
+            runOnUiThread {
+                // Cookies kept. Fresh activity, same IMEIs, panel path again.
+                val i = android.content.Intent(this@MainActivity, MainActivity::class.java).apply {
+                    putExtra("imei1", pendingImei1); putExtra("imei2", pendingImei2 ?: "")
+                }
+                finish(); startActivity(i)
+            }
+        }
         @JavascriptInterface
         fun copyText(text: String) {
             runOnUiThread { copyToClipboard(text) }
