@@ -37,7 +37,11 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
+import android.util.Base64
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicLong
 import java.io.File
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
@@ -212,6 +216,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<Button>(R.id.uaBtnA).setOnClickListener { switchMode("A") }
             findViewById<Button>(R.id.uaBtnB).setOnClickListener { switchMode("B") }
             findViewById<Button>(R.id.uaBtnC).setOnClickListener { switchMode("C") }
+            findViewById<Button>(R.id.altchaBtn).setOnClickListener { runAltchaCheck() }
 
             checkStartMs = SystemClock.elapsedRealtime()
             testLog("check start mode=$uaMode")
@@ -250,6 +255,152 @@ class MainActivity : AppCompatActivity() {
      * One-shot diagnostic: log whether Cloudflare issued cf_clearance.
      * Never blocks — the native bridge works without it (verified 2026-09-30).
      */
+
+    // ================= CEIR TEST: ALTCHA native path =================
+    // Old extension method: server gives a SHA-256 puzzle, app brute-forces
+    // the number in code, solution goes as ?altcha= on IMEI/Verify.
+    // No WebView, no Turnstile, no Kiwi on this path.
+    @Volatile private var altchaRunning = false
+
+    private fun runAltchaCheck() {
+        if (altchaRunning) { testLog("ALTCHA already running"); return }
+        val imeis = listOfNotNull(pendingImei1, pendingImei2).filter { it.isNotBlank() }
+        if (imeis.isEmpty()) { testLog("ALTCHA no IMEI (open via Check/Rescan first)"); return }
+        altchaRunning = true
+        loadingPanel.visibility = View.VISIBLE
+        errorPanel.visibility = View.GONE
+        loadingText.text = "ALTCHA check..."
+        startLoadingBarAnimation()
+        findViewById<View>(R.id.uaBar).bringToFront()
+        findViewById<View>(R.id.altchaBar).bringToFront()
+        Thread {
+            try {
+                altchaAttempt(imeis, 1)
+            } catch (e: Exception) {
+                testLog("ALTCHA error ${e.javaClass.simpleName}: ${e.message}")
+                runOnUiThread { loadingText.text = "ALTCHA error — log ကြည့်ပါ" }
+            } finally {
+                altchaRunning = false
+                runOnUiThread { stopLoadingBarAnimation() }
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
+    private fun altchaHeaders(b: Request.Builder): Request.Builder {
+        b.header("User-Agent", chromeUA.ifEmpty { "Mozilla/5.0" })
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .header("Referer", "https://ceir.gov.mm/check-status")
+            .header("Sec-Fetch-Site", "same-origin")
+            .header("Sec-Fetch-Mode", "cors")
+            .header("Sec-Fetch-Dest", "empty")
+        val cookie = try {
+            android.webkit.CookieManager.getInstance().getCookie("https://ceir.gov.mm")
+        } catch (e: Exception) { null }
+        testLog("ALTCHA clearance present=${cookie != null && cookie.contains("cf_clearance")}")
+        if (cookie != null) b.header("Cookie", cookie)
+        return b
+    }
+
+    private fun altchaAttempt(imeis: List<String>, attempt: Int) {
+        val t0 = SystemClock.elapsedRealtime()
+        testLog("ALTCHA start attempt=$attempt n=${imeis.size} mode=$uaMode")
+        // 1) challenge
+        val chReq = altchaHeaders(Request.Builder()
+            .url("https://ceir.gov.mm/openapi/API/Auth/altcha/altcha").get()).build()
+        val (chCode, chText) = okHttp.newCall(chReq).execute().use { it.code to (it.body?.string() ?: "") }
+        testLog("ALTCHA challenge status=$chCode${if (chCode == 403) " (403 blocked)" else ""}")
+        if (chCode != 200) {
+            testLog("ALTCHA result error challenge-http-$chCode body=${chText.take(160)}")
+            runOnUiThread { loadingText.text = "ALTCHA challenge $chCode — log ကြည့်ပါ" }
+            return
+        }
+        val ch = JSONObject(chText)
+        val algorithm = ch.optString("algorithm")
+        val challenge = ch.optString("challenge")
+        val maxnumber = ch.optLong("maxnumber", -1)
+        val salt = ch.optString("salt")
+        val signature = ch.optString("signature")
+        testLog("ALTCHA challenge ok algorithm=$algorithm maxnumber=$maxnumber")
+        if (algorithm != "SHA-256" || challenge.isEmpty() || maxnumber < 0) {
+            testLog("ALTCHA result error bad-challenge")
+            return
+        }
+        // 2) solve: sha256hex(salt + n) == challenge, parallel chunks
+        val solveStart = SystemClock.elapsedRealtime()
+        val found = AtomicLong(-1)
+        val threads = minOf(Runtime.getRuntime().availableProcessors(), 8).coerceAtLeast(1)
+        val chunk = (maxnumber + 1 + threads - 1) / threads
+        val workers = (0 until threads).map { t ->
+            Thread {
+                val md = MessageDigest.getInstance("SHA-256")
+                val start = t * chunk
+                val end = minOf(start + chunk - 1, maxnumber)
+                var n = start
+                while (n <= end && found.get() < 0) {
+                    val hash = md.digest((salt + n).toByteArray(Charsets.UTF_8))
+                    val hex = StringBuilder(64)
+                    for (byte in hash) hex.append(String.format("%02x", byte))
+                    if (hex.toString() == challenge) { found.set(n); break }
+                    n++
+                }
+            }.apply { isDaemon = true; start() }
+        }
+        workers.forEach { it.join() }
+        val took = SystemClock.elapsedRealtime() - solveStart
+        val number = found.get()
+        testLog("ALTCHA solve found=${number >= 0} number=$number took=${took}ms threads=$threads")
+        if (number < 0) {
+            testLog("ALTCHA result error no-solution")
+            runOnUiThread { loadingText.text = "ALTCHA solve မရ — log ကြည့်ပါ" }
+            return
+        }
+        // 3) verify with ?altcha=base64(solution)
+        val solution = JSONObject()
+            .put("algorithm", algorithm)
+            .put("challenge", challenge)
+            .put("number", number)
+            .put("salt", salt)
+            .put("signature", signature)
+            .put("took", took)
+        val param = Base64.encodeToString(solution.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        val body = JSONArray(imeis).toString()
+            .toRequestBody("application/json; charset=utf-8".toMediaType())
+        val vReq = altchaHeaders(Request.Builder()
+            .url("https://ceir.gov.mm/openapi/API/IMEI/Verify?altcha=" + URLEncoder.encode(param, "UTF-8"))
+            .header("Origin", "https://ceir.gov.mm")
+            .post(body)).build()
+        val (vCode, vText) = okHttp.newCall(vReq).execute().use { it.code to (it.body?.string() ?: "") }
+        testLog("ALTCHA verify status=$vCode${if (vCode == 403) " (403 blocked)" else ""}")
+        if (vCode == 412 && attempt == 1) {
+            testLog("ALTCHA verify 412 re-solve once (ext behaviour)")
+            altchaAttempt(imeis, 2)
+            return
+        }
+        if (vCode != 200) {
+            testLog("ALTCHA result error verify-http-$vCode body=${vText.take(200)}")
+            runOnUiThread { loadingText.text = "ALTCHA verify $vCode — log ကြည့်ပါ" }
+            return
+        }
+        val count = try {
+            val obj = JSONObject(vText)
+            val list = obj.optJSONArray("IMEI_CHECK_LIST")
+            if (list != null) {
+                val keys = if (list.length() > 0) list.getJSONObject(0).keys().asSequence().joinToString(",") else ""
+                testLog("ALTCHA result ok list=${list.length()} keys=$keys")
+                list.length()
+            } else {
+                testLog("ALTCHA result ok no-list keys=${obj.keys().asSequence().joinToString(",")}")
+                0
+            }
+        } catch (e: Exception) {
+            testLog("ALTCHA result ok unparsed len=${vText.length}")
+            0
+        }
+        testLog("ALTCHA done elapsed=${SystemClock.elapsedRealtime() - t0}ms")
+        runOnUiThread { loadingText.text = "ALTCHA OK — result $count ခု (log tap = copy)" }
+    }
+
     private fun logClearanceOnce() {
         try {
             val cookies = android.webkit.CookieManager.getInstance().getCookie("https://ceir.gov.mm")
@@ -624,6 +775,7 @@ class MainActivity : AppCompatActivity() {
                     webView.visibility = View.VISIBLE
                     webView.bringToFront()
                     findViewById<View>(R.id.uaBar).bringToFront()
+                    findViewById<View>(R.id.altchaBar).bringToFront()
                 } else if (loadingPanel.visibility == View.VISIBLE) {
                     loadingText.text = message
                 } else {

@@ -8,7 +8,7 @@
         android:id="@+id/webView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginTop="48dp" />
+        android:layout_marginTop="96dp" />
 
     <!-- Loading -->
     <LinearLayout
@@ -113,5 +113,27 @@
         <Button android:id="@+id/uaBtnA" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="A wv-strip" android:textSize="11sp" />
         <Button android:id="@+id/uaBtnB" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="B Pixel8" android:textSize="11sp" />
         <Button android:id="@+id/uaBtnC" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="C default" android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- CEIR TEST: ALTCHA native check bar -->
+    <LinearLayout
+        android:id="@+id/altchaBar"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_gravity="top"
+        android:layout_marginTop="48dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="#1A1A1C"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ALTCHA:"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#FFC400" />
+        <Button android:id="@+id/altchaBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="ALTCHA CHECK (native, no Turnstile)" android:textSize="12sp" />
     </LinearLayout>
 </FrameLayout>
