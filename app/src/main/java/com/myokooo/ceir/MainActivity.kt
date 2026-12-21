@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             logShowBtn.setOnClickListener {
                 val show = logText.visibility != View.VISIBLE
                 logText.visibility = if (show) View.VISIBLE else View.GONE
-                logShowBtn.text = if (show) "Hide" else "Show"
+                logShowBtn.text = if (show) "HIDE" else "SHOW"
             }
             findViewById<Button>(R.id.logCopyBtn).setOnClickListener {
                 copyToClipboard(logLines.joinToString("\n"))
@@ -189,18 +189,24 @@ class MainActivity : AppCompatActivity() {
             }
 
             checkStartMs = SystemClock.elapsedRealtime()
+            // FRESH CLEARANCE: old cf_clearance (duration_ms:0) got verify 403
+            // VPN off/on (field 2026-12-21). Clear cookies once, force a fresh
+            // clearance on this network/IP before Turnstile. Site never shown:
+            // native panel covers the WebView; manual tap lands on the panel.
+            val cookieBefore = clearanceCookie()
+            android.webkit.CookieManager.getInstance().removeAllCookies {
+                android.webkit.CookieManager.getInstance().flush()
+                mark("t_cookies_cleared", "\"cookie_present_before\":$cookieBefore,\"cookie_present_after\":${clearanceCookie()}")
+                runOnUiThread { webView.loadUrl(CEIR_URL) }
+            }
             mark("run_start", "\"page_origin\":\"app-webview-panel\",\"tab_active\":true,\"net_type\":\"" + netType() + "\",\"vpn_on\":" + vpnOn())
             testLog("panel check start")
-            webView.loadUrl(CEIR_URL)
 
             // Fix E: preload tac.json natively in the background (parallel with page load)
             preloadTac()
 
             errorBackBtn.setOnClickListener { goBackToScanner() }
             findViewById<Button>(R.id.errorRetryBtn).setOnClickListener { WebAppInterface().retryCheck() }
-            val mask = listOfNotNull(pendingImei1, pendingImei2).filter { it.isNotBlank() }
-                .joinToString("  ") { it.take(2) + "••••••••••" + it.takeLast(3) }
-            findViewById<TextView>(R.id.panelImei).text = mask.ifEmpty { "—" }
 
             scheduleSync()
 
@@ -266,7 +272,7 @@ class MainActivity : AppCompatActivity() {
      *  whole time; the original site is never shown. */
     private fun waitClearanceThenBoot(attempt: Int) {
         if (booted) return
-        if (attempt == 0) mark("t_clearance_start", "\"cookie_present_before\":${clearanceCookie()}")
+        if (attempt == 0) mark("t_clearance_start", "\"cookie_present_before\":${clearanceCookie()},\"fresh\":true")
         webView.evaluateJavascript("document.title") { title ->
             if (booted) return@evaluateJavascript
             val challenge = title != null && title.contains("Just a moment", true)

@@ -368,7 +368,7 @@ function nativeApiCall(method, path, token, body) {
   // OkHttp replay got 403 "Just a moment" (field 2026-12-21).
   var cookiePresent = false;
   try { cookiePresent = !!(typeof Android !== 'undefined' && Android.cookiePresent && Android.cookiePresent()); } catch (e) {}
-  mark('t_verify_start', { sent_by: 'panel-webview', action: path, cookie_present: cookiePresent });
+  mark('t_verify_start', { sent_by: 'panel-webview', endpoint: path, ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
   var sep = path.indexOf('?') !== -1 ? '&' : '?';
   var url = API_BASE + path + sep + 'altchaData=' + encodeURIComponent(token);
   return fetch(url, {
@@ -378,12 +378,12 @@ function nativeApiCall(method, path, token, body) {
     body: method === 'POST' ? JSON.stringify(body || []) : undefined
   }).then(function (r) {
     return r.text().then(function (text) {
-      mark(r.ok ? 't_verify_ok' : 't_verify_err', { sent_by: 'panel-webview', status: r.status, action: path, cookie_present: cookiePresent });
+      mark(r.ok ? 't_verify_ok' : 't_verify_err', { sent_by: 'panel-webview', status: r.status, endpoint: path, ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
       console.log('[CEIR] marker api-response path=' + path + ' status=' + r.status + ' cookie_present=' + cookiePresent);
       return { status: r.status, ok: r.ok, statusText: '', text: text || '', path: path };
     });
   }).catch(function (e) {
-    mark('t_verify_err', { sent_by: 'panel-webview', status: 0, action: path, cookie_present: cookiePresent });
+    mark('t_verify_err', { sent_by: 'panel-webview', status: 0, endpoint: path, ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
     return { status: 0, ok: false, statusText: 'fetch error', text: 'fetch failed: ' + ((e && e.message) || e), path: path };
   });
 }
@@ -505,10 +505,10 @@ function buildVerifyDiag(r) {
 // slot ('verify-imei#0', 'verify-imei#1') so token minting overlaps instead of
 // running strictly one-after-another.
 function verifyOne(imei, idx, attemptNo) {
-  return freshTokenSlot('verify-imei', idx).then(function (token) {
-    if (!token) throw new Error('token empty (verify-imei#' + idx + ')');
-    console.log('[CEIR] token ok action=verify-imei slot=' + idx + ' len=' + String(token).length);
-    return nativeApiCall('POST', '/openapi/API/IMEI/Verify', token, [String(imei)]);
+  return freshTokenSlot('verify-device', idx).then(function (token) {
+    if (!token) throw new Error('token empty (verify-device#' + idx + ')');
+    console.log('[CEIR] token ok action=verify-device slot=' + idx + ' len=' + String(token).length);
+    return nativeApiCall('POST', '/openapi/API/IMEI/VerifyNonInteractive', token, [String(imei)]);
   }).then(function (r) {
     // Phase 1: 3 attempts, exponential backoff + jitter
     if (/captcha failed/i.test(r.text) && attemptNo < 3) {
@@ -539,7 +539,7 @@ function verifyOne(imei, idx, attemptNo) {
     // do NOT let an outer (captcha-retry) catch restart the count.
     if (isTokenErr && attemptNo < 3 && !e._tokenExhausted) {
       console.log('[CEIR] stage: verify-token-retry idx=' + idx + ' n=' + attemptNo + ' err=' + msg);
-      if (attemptNo === 2) { try { healWidgetSlot('verify-imei', idx); } catch (err) {} }
+      if (attemptNo === 2) { try { healWidgetSlot('verify-device', idx); } catch (err) {} }
       return sleep(backoffMs(attemptNo)).then(function () { return verifyOne(imei, idx, attemptNo + 1); });
     }
     if (isTokenErr) { try { e._tokenExhausted = true; } catch (err) {} }
@@ -577,13 +577,13 @@ function shortImei(im) {
 
 // ---------------- overlay UI ----------------
 var CSS = ''
-+ '.cxr{position:fixed;inset:0;z-index:2147483647;background:#EEF1F6;overflow-y:auto;font-family:-apple-system,"Segoe UI",sans-serif;color:#111827;}'
++ '.cxr{position:fixed;inset:0;z-index:2147483647;background:linear-gradient(180deg,#F4F7FD,#E8EEF9);overflow-y:auto;font-family:-apple-system,"Segoe UI",sans-serif;color:#111827;}'
 + '.cxr-in{max-width:480px;margin:0 auto;padding:18px 14px 26px;}'
 + '.cxr-h{text-align:center;margin-bottom:14px;}'
 + '.cxr-h h1{font-size:20px;font-weight:800;margin:0;color:#111827;}'
 + '.cxr-h h1 span{color:#2456D6;}'
 + '.cxr-h p{font-size:11px;color:#64748B;margin:2px 0 0;}'
-+ '.cxr-card{background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 10px rgba(0,0,0,.06);border-radius:16px;padding:14px;margin-bottom:12px;}'
++ '.cxr-card{background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 8px 28px rgba(15,40,90,.10);border-radius:20px;padding:18px;margin-bottom:12px;}'
 + '.cxr-card h3{font-size:14px;font-weight:700;margin:0 0 10px;color:#111827;}'
 + '.cxr-chead{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;}'
 + '.cxr-chead h3{margin:0;}'
@@ -604,8 +604,8 @@ var CSS = ''
 + '.cxr-imei code{font-size:12px;color:#111827;font-weight:400;white-space:nowrap;}'
 + '.cxr-paid{background:#E7F6EC;border:2px solid #16A34A;text-align:center;}'
 + '.cxr-paid .t{font-size:18px;font-weight:800;color:#137333;margin-bottom:8px;}'
-+ '.cxr-btn{width:100%;padding:13px;font-size:15px;font-weight:700;border:none;border-radius:12px;cursor:pointer;margin-top:8px;}'
-+ '.cxr-bp{background:#2456D6;color:#FFFFFF;}'
++ '.cxr-btn{width:100%;padding:16px;font-size:16px;font-weight:800;border:none;border-radius:16px;cursor:pointer;margin-top:8px;}'
++ '.cxr-bp{background:linear-gradient(135deg,#2456D6,#1E40AF);color:#FFFFFF;box-shadow:0 8px 20px rgba(36,86,214,.35);}'
 + '.cxr-bd{background:#E2E8F0;color:#111827;}'
 + '.cxr-row2{display:flex;gap:8px;}'
 + '.cxr-row2 .cxr-btn{margin-top:8px;}'
@@ -640,21 +640,28 @@ function setHtml(html) {
   document.getElementById('cxr-in').innerHTML = html;
 }
 function headerHtml(sub) {
-  return '<div class="cxr-h"><h1>CEIR <span>Checker</span></h1><p>' + esc(sub || '') + '</p>'
-    + '<div style="display:flex;gap:8px;justify-content:center;margin-top:12px">'
-    + '<span style="background:#2456D6;color:#fff;border-radius:999px;padding:7px 16px;font-size:13px;font-weight:700">1 Check</span>'
-    + '<span style="background:#fff;border-radius:999px;padding:7px 16px;font-size:13px;color:#555">2 Register</span>'
-    + '<span style="background:#fff;border-radius:999px;padding:7px 16px;font-size:13px;color:#555">3 Pay</span></div></div>';
+  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">'
+    + '<div style="width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#2456D6,#0EA5E9);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">C</div>'
+    + '<div><div style="font-size:19px;font-weight:800;line-height:1.1;color:#0B1220">CEIR Checker</div>'
+    + '<div style="font-size:11px;color:#64748B;letter-spacing:.6px">PANEL ONLY \u00b7 ' + esc(String(sub || 'secure check').toUpperCase()) + '</div></div>'
+    + '<span style="margin-left:auto;background:#E7F6EC;color:#137333;border-radius:999px;padding:5px 11px;font-size:11px;font-weight:700">\u25cf READY</span></div>'
+    + '<div style="display:flex;background:#fff;border-radius:999px;padding:4px;margin:16px 0;box-shadow:0 2px 12px rgba(15,40,90,.08)">'
+    + '<span style="flex:1;text-align:center;background:linear-gradient(135deg,#2456D6,#1D4ED8);color:#fff;border-radius:999px;padding:9px;font-size:13px;font-weight:700">1 \u00b7 Check</span>'
+    + '<span style="flex:1;text-align:center;padding:9px;font-size:13px;color:#64748B">2 \u00b7 Register</span>'
+    + '<span style="flex:1;text-align:center;padding:9px;font-size:13px;color:#64748B">3 \u00b7 Pay</span></div>';
 }
 function showLoading(msg) {
-  var im = window.__cxr_imei_mask || '';
-  setHtml(headerHtml('panel only')
-    + (im ? '<div class="cxr-card"><div style="font-size:12px;color:#64748B">IMEI</div><div style="font-size:17px;letter-spacing:1px">' + esc(im) + '</div></div>' : '')
-    + '<div style="display:flex;gap:8px;margin-bottom:12px">'
-    + '<div id="cxr-chip-clear" style="flex:1;text-align:center;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:9px;font-size:13px;color:#8A6100">Clearance စောင့်နေ</div>'
-    + '<div id="cxr-chip-ts" style="flex:1;text-align:center;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:9px;font-size:13px;color:#8A6100">Turnstile စောင့်နေ</div></div>'
-    + '<div class="cxr-card" style="text-align:center;border:1.5px dashed #E0A800;background:#FFFBE9"><div style="font-size:13px;color:#8A6100">Turnstile — manual လိုရင် ဒီမှာပဲ နှိပ်</div><div id="cxr-ts-slot"></div></div>'
-    + '<div class="cxr-load" style="padding:18px"><div class="cxr-spin"></div><div id="cxr-loadmsg">' + esc(msg || 'Checking...') + '</div></div>');
+  setHtml(headerHtml('secure check')
+    + '<div class="cxr-card">'
+    + '<div style="display:flex;gap:10px">'
+    + '<div id="cxr-chip-clear" style="flex:1;background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:11px;text-align:center;font-size:13px;font-weight:800;color:#92400E">Clearance \u1005\u1010\u1004\u103a\u1014\u1031</div>'
+    + '<div id="cxr-chip-ts" style="flex:1;background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:11px;text-align:center;font-size:13px;font-weight:800;color:#92400E">Turnstile \u1005\u1010\u1004\u103a\u1014\u1031</div></div>'
+    + '<div style="margin-top:14px;border:1.5px dashed #F59E0B;background:#FFFBEB;border-radius:16px;padding:18px;text-align:center">'
+    + '<div style="font-weight:700;font-size:15px;color:#0B1220">Verify you are human</div>'
+    + '<div style="font-size:11px;color:#94A3B8;margin:3px 0 10px">Cloudflare Turnstile \u2014 manual \u101c\u102d\u102f\u101b\u1004\u103a \u1012\u102e\u1019\u103e\u102c\u1015\u1032 \u1014\u103e\u102d\u1015\u103a</div>'
+    + '<div id="cxr-ts-slot"></div></div>'
+    + '<div class="cxr-load" style="padding:18px"><div class="cxr-spin"></div><div id="cxr-loadmsg">' + esc(msg || 'Checking...') + '</div></div>'
+    + '</div>');
 }
 function setLoadMsg(m) {
   var el = document.getElementById('cxr-loadmsg');
