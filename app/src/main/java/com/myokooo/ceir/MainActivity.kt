@@ -189,16 +189,12 @@ class MainActivity : AppCompatActivity() {
             }
 
             checkStartMs = SystemClock.elapsedRealtime()
-            // FRESH CLEARANCE: old cf_clearance (duration_ms:0) got verify 403
-            // VPN off/on (field 2026-12-21). Clear cookies once, force a fresh
-            // clearance on this network/IP before Turnstile. Site never shown:
-            // native panel covers the WebView; manual tap lands on the panel.
-            val cookieBefore = clearanceCookie()
-            android.webkit.CookieManager.getInstance().removeAllCookies {
-                android.webkit.CookieManager.getInstance().flush()
-                mark("t_cookies_cleared", "\"cookie_present_before\":$cookieBefore,\"cookie_present_after\":${clearanceCookie()}")
-                runOnUiThread { webView.loadUrl(CEIR_URL) }
-            }
+            // TURNSTILE METHOD (Phone direct 2026-12-21, smali evidence):
+            // no cf_clearance gate, cookies kept. Boot Turnstile token flow
+            // as soon as the real CEIR page loads; token goes to the API as
+            // ?altchaData= per call. Site never shown: native panel covers.
+            mark("t_cookies_kept", "\"cookie_present\":${clearanceCookie()}")
+            webView.loadUrl(CEIR_URL)
             mark("run_start", "\"page_origin\":\"app-webview-panel\",\"tab_active\":true,\"net_type\":\"" + netType() + "\",\"vpn_on\":" + vpnOn())
             testLog("panel check start")
 
@@ -281,10 +277,10 @@ class MainActivity : AppCompatActivity() {
         // REAL clearance: boot ONLY when cf_clearance cookie actually present.
         // v1.5 bug: booted when title was not challenge even with no cookie
         // (cookie_present=false, duration 0) -> verify 403.
-        if (clearanceCookie()) {
+        if (attempt > 0 && clearanceCookie()) {
             booted = true
             val dur = SystemClock.elapsedRealtime() - clearanceStartMs
-            mark("t_clearance_ok", "\"cookie_present\":true,\"duration_ms\":$dur")
+            mark("t_clearance_ok", "\"cookie_present\":${clearanceCookie()},\"duration_ms\":$dur,\"gate\":\"turnstile-direct\"")
             mark("t_clearance_tap", "\"required\":$clearanceTapShown")
             runOnUiThread {
                 findViewById<TextView>(R.id.chipClearance).text = "✓ Clearance"
@@ -302,6 +298,18 @@ class MainActivity : AppCompatActivity() {
         webView.evaluateJavascript("document.title") { title ->
             if (booted) return@evaluateJavascript
             val challenge = title != null && title.contains("Just a moment", true)
+            if (!challenge) {
+                // Page is real CEIR, no full-page challenge: boot Turnstile now.
+                booted = true
+                mark("t_clearance_ok", "\"cookie_present\":${clearanceCookie()},\"duration_ms\":${SystemClock.elapsedRealtime() - clearanceStartMs},\"gate\":\"turnstile-direct\"")
+                runOnUiThread {
+                    findViewById<TextView>(R.id.chipClearance).text = "✓ Turnstile direct"
+                    loadingPanel.visibility = View.GONE
+                }
+                injectContentJs()
+                sendImeisToJs()
+                return@evaluateJavascript
+            }
             runOnUiThread {
                 loadingText.text = if (challenge) "Clearance စောင့်နေ... ${attempt}s" else "Clearance cookie စောင့်နေ... ${attempt}s"
                 // Manual challenge: after 6s reveal tap area inside panel frame
