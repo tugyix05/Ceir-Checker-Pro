@@ -173,37 +173,50 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="#0B1220">
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginVertical="10dp"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="9dp"
+        android:background="@drawable/bg_logbar">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="●"
+            android:textColor="#22C55E"
+            android:textSize="15sp" />
         <TextView
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:padding="15dp"
-            android:text="📋 Log"
+            android:layout_marginStart="8dp"
+            android:text="Log"
             android:textStyle="bold"
             android:textColor="#FFFFFF"
-            android:textSize="15sp" />
+            android:textSize="16sp" />
         <Button
             android:id="@+id/logShowBtn"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_log_show"
-            android:paddingHorizontal="24dp"
+            android:layout_height="38dp"
+            android:minWidth="0dp"
+            android:background="@drawable/bg_log_show_pill"
+            android:paddingHorizontal="22dp"
             android:text="SHOW"
             android:textSize="13sp"
             android:textStyle="bold"
-            android:textColor="#111111"
+            android:textColor="#0B1220"
             android:stateListAnimator="@null" />
         <Button
             android:id="@+id/logCopyBtn"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_log_copy"
-            android:paddingHorizontal="24dp"
+            android:layout_height="38dp"
+            android:minWidth="0dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_log_copy_pill"
+            android:paddingHorizontal="22dp"
             android:text="COPY"
             android:textSize="13sp"
             android:textStyle="bold"
-            android:textColor="#111111"
+            android:textColor="#FFC400"
             android:stateListAnimator="@null" />
     </LinearLayout>
 </LinearLayout>
