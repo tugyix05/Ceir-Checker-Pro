@@ -648,7 +648,7 @@ var CSS = ''
 + '.cxr-h h1{font-size:20px;font-weight:800;margin:0;color:var(--text);}'
 + '.cxr-h h1 span{color:var(--accent);}'
 + '.cxr-h p{font-size:11px;color:var(--muted);margin:2px 0 0;}'
-+ '.cxr-card{background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:20px;padding:18px;margin-bottom:12px;color:var(--text);}'
++ '.cxr-card{background:var(--card);border:1px solid var(--border);box-shadow:-3px 0 0 #FFC400,var(--shadow);border-radius:12px;padding:18px;margin:0 0 12px 3px;color:var(--text);}'
 + '.cxr-card h3{font-size:14px;font-weight:700;margin:0 0 10px;color:var(--text);}'
 + '.cxr-chead{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;}'
 + '.cxr-chead h3{margin:0;}'
@@ -680,7 +680,7 @@ var CSS = ''
 + '.cxr-load{text-align:center;padding:60px 20px;color:var(--muted);font-size:14px;}'
 + '.cxr-spin{width:36px;height:36px;border:4px solid var(--border);border-top-color:var(--accent);border-radius:50%;margin:0 auto 16px;animation:cxrspin 1s linear infinite;}'
 + '@keyframes cxrspin{to{transform:rotate(360deg);}}'
-+ '.cxr-err{background:var(--err-bg);border:1px solid var(--red-border);color:var(--red-text);border-radius:12px;padding:14px;font-size:14px;}'
++ '.cxr-err{background:var(--err-bg);border:1px solid var(--red-border);color:var(--red-text);border-radius:12px;box-shadow:-3px 0 0 #FFC400;padding:14px;font-size:14px;margin-left:3px;}'
 + '.cxr-diag{background:#0A0A0B;color:#CBD5E1;border:1px solid #26262B;font-family:monospace;font-size:11px;line-height:1.5;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;margin:10px 0;}'
 + '.cxr input,.cxr select,.cxr button{font-family:inherit;}'
 + '.cxr input,.cxr select{background:var(--input-bg);color:var(--text);}'
@@ -1320,7 +1320,7 @@ window.__cxr_evidencePick = function (key, input) {
   });
 };
 function evidenceFieldHtml(key, label) {
-  return '<div style="border:1px solid var(--border2);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--ev-bg)">'
+  return '<div style="border:1px solid var(--border2);border-radius:12px;box-shadow:-3px 0 0 #FFC400;padding:12px;margin:0 0 10px 3px;background:var(--ev-bg)">'
     + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">' + esc(label) + '</div>'
     + '<input type="file" accept="image/*" onchange="__cxr_evidencePick(\'' + key + '\',this)" style="font-size:13px">'
     + '<div id="ev-st-' + key + '" style="font-size:12px;color:var(--muted);margin-top:6px">No file chosen</div></div>';

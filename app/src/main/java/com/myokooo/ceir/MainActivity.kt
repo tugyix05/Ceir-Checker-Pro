@@ -160,7 +160,7 @@ class MainActivity : AppCompatActivity() {
         try {
             setContentView(R.layout.activity_main)
             themeDark = getSharedPreferences("ceir_theme", MODE_PRIVATE).getBoolean("dark", true)
-            findViewById<TextView>(R.id.themeToggle).setOnClickListener {
+            findViewById<View>(R.id.themeToggle).setOnClickListener {
                 themeDark = !themeDark
                 getSharedPreferences("ceir_theme", MODE_PRIVATE).edit().putBoolean("dark", themeDark).apply()
                 applyTheme()
@@ -192,7 +192,7 @@ class MainActivity : AppCompatActivity() {
                 saveTextLauncher.launch("ceir-log.txt")
             }
             val filter = findViewById<Spinner>(R.id.logFilter)
-            filter.adapter = ArrayAdapter(this, R.layout.log_filter_item,
+            filter.adapter = ArrayAdapter(this, R.layout.log_filter_closed,
                 listOf("All", "info", "ok", "warn", "err"))
             (filter.adapter as ArrayAdapter<String>).setDropDownViewResource(R.layout.log_filter_item)
             filter.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
@@ -557,9 +557,14 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.rootLayout).setBackgroundColor(c(0xFF0A0A0B.toInt(), 0xFFF4F7FD.toInt()))
         findViewById<TextView>(R.id.headerTitle).setTextColor(c(0xFFF5F5F4.toInt(), 0xFF0B1220.toInt()))
         findViewById<TextView>(R.id.headerSub).setTextColor(c(0xFFFFC400.toInt(), 0xFFB8860B.toInt()))
-        val toggle = findViewById<TextView>(R.id.themeToggle)
-        toggle.text = if (dark) "\u2600" else "\u263E"
-        toggle.setTextColor(0xFF000000.toInt())
+        val toggle = findViewById<View>(R.id.themeToggle)
+        toggle.setBackgroundResource(if (dark) R.drawable.bg_theme_pill else R.drawable.bg_theme_pill_light)
+        val sun = findViewById<TextView>(R.id.themeSun)
+        val moon = findViewById<TextView>(R.id.themeMoon)
+        sun.setBackgroundResource(if (dark) R.drawable.bg_theme_knob else 0)
+        sun.setTextColor(if (dark) 0xFF000000.toInt() else 0xFF64748B.toInt())
+        moon.setBackgroundResource(if (dark) 0 else R.drawable.bg_theme_knob)
+        moon.setTextColor(if (dark) 0xFFA1A1AA.toInt() else 0xFF000000.toInt())
         for (id in listOf(R.id.chipClearance, R.id.chipTurnstile)) {
             val chip = findViewById<TextView>(id)
             chip.setBackgroundColor(c(0xFF1A1608.toInt(), 0xFFFFFBEB.toInt()))
