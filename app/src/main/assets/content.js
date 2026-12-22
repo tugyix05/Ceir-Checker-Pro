@@ -991,21 +991,62 @@ function setVal(id, v) { var el = document.getElementById(id); if (el) el.value 
 
 // ---- Evidence image auto compress (ext-style: canvas resize + JPEG, quality kept) ----
 var __evidence = {}; // key -> {blob, name}
-function compressImage(file) {
-  // Only compress when large; small images upload as-is (quality untouched).
-  var MAX_SIDE = 1920, QUALITY = 0.92, SIZE_LIMIT = 800 * 1024;
+function compressImage(file, onProgress) {
+  // Ext exact algorithm: only compress if >500KB (targetKB=500, minKB=400).
+  // Canvas JPEG quality start 0.92; scale sqrt(450KB/size) clamp 0.5..0.95,
+  // width min 400 / height min 300, retry max 8, keep best <=500KB, stop >=400KB.
+  // Under 400KB: scale up sqrt(450KB/size) clamp max 1.3, max 4, never exceed original.
+  // Still >500KB: quality -=0.05 down to 0.3 floor. (Ext worker 25s timeout -> main thread fallback; app main thread, same numbers.)
+  var targetKB = 500, minKB = 400;
+  if (file.size <= targetKB * 1024) return Promise.resolve({ blob: file, name: file.name, compressed: false });
   return createImageBitmap(file).then(function (bmp) {
-    var w = bmp.width, h = bmp.height;
-    if (file.size <= SIZE_LIMIT && Math.max(w, h) <= MAX_SIDE) return { blob: file, name: file.name, compressed: false };
-    var scale = Math.min(1, MAX_SIDE / Math.max(w, h));
-    var canvas = document.createElement('canvas');
-    canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
-    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    return new Promise(function (resolve, reject) {
-      canvas.toBlob(function (blob) {
-        if (!blob) { reject(new Error('canvas.toBlob returned null')); return; }
-        resolve({ blob: blob, name: (file.name || 'evidence').replace(/\.[^.]+$/, '') + '.jpg', compressed: true });
-      }, 'image/jpeg', QUALITY);
+    var origW = bmp.width, origH = bmp.height;
+    function render(w, h, quality) {
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(400, Math.round(w)); canvas.height = Math.max(300, Math.round(h));
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) {
+          if (!blob) { reject(new Error('canvas.toBlob returned null')); return; }
+          resolve(blob);
+        }, 'image/jpeg', quality);
+      });
+    }
+    var quality = 0.92, best = null, w = origW, h = origH, attempt = 0;
+    function step() {
+      attempt++;
+      if (onProgress) onProgress(Math.min(95, attempt * 10));
+      return render(w, h, quality).then(function (blob) {
+        var kb = blob.size / 1024;
+        if (kb <= targetKB && (!best || blob.size > best.size)) best = blob;
+        if (kb <= targetKB && kb >= minKB) return blob;
+        if (kb > targetKB && attempt < 8) {
+          var scale = Math.sqrt((450 * 1024) / blob.size);
+          scale = Math.max(0.5, Math.min(0.95, scale));
+          w = Math.max(400, w * scale); h = Math.max(300, h * scale);
+          return step();
+        }
+        if (kb < minKB && attempt < 4) {
+          var up = Math.min(1.3, Math.sqrt((450 * 1024) / blob.size));
+          var nw = Math.min(origW, w * up), nh = Math.min(origH, h * up);
+          if (nw <= w && nh <= h) return best || blob;
+          w = nw; h = nh;
+          return step();
+        }
+        if (kb > targetKB && quality > 0.3) {
+          quality = Math.max(0.3, quality - 0.05);
+          return render(w, h, quality).then(function (b2) {
+            if (b2.size / 1024 <= targetKB) return b2;
+            if (quality > 0.3) { attempt = 0; return step(); }
+            return best || b2;
+          });
+        }
+        return best || blob;
+      });
+    }
+    return step().then(function (blob) {
+      if (onProgress) onProgress(100);
+      return { blob: blob, name: (file.name || 'evidence').replace(/\.[^.]+$/, '') + '.jpg', compressed: true };
     });
   });
 }
@@ -1014,7 +1055,7 @@ window.__cxr_evidencePick = function (key, input) {
   var st = document.getElementById('ev-st-' + key);
   if (st) st.textContent = '⏳ compressing ' + Math.round(file.size / 1024) + 'KB…';
   mark('t_evidence_compress_start', { key: key, kb: Math.round(file.size / 1024) });
-  compressImage(file).then(function (out) {
+  compressImage(file, function (pct) { if (st) st.textContent = '⏳ compressing ' + Math.round(file.size / 1024) + 'KB… ' + pct + '%'; }).then(function (out) {
     __evidence[key] = out;
     if (st) st.textContent = '✅ ' + out.name + ' (' + Math.round(out.blob.size / 1024) + 'KB' + (out.compressed ? ', compressed ' + Math.round(out.blob.size / 1024) + 'KB' : '') + ')';
     mark('t_evidence_compress_ok', { key: key, kb: Math.round(out.blob.size / 1024), compressed: !!out.compressed });
