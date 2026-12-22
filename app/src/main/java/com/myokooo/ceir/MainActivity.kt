@@ -40,21 +40,15 @@ import com.myokooo.ceir.sync.SyncWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import android.util.Base64
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicLong
 import java.io.File
-import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
 
@@ -125,7 +119,7 @@ class MainActivity : AppCompatActivity() {
     private var imeiSent = false
     private var booted = false
 
-    /** CEIR TEST: selected UA sent to WebView + nativeApi. */
+    /** CEIR TEST: selected UA sent to WebView. */
     private var chromeUA: String = ""
     private var uaMode: String = "A"
     private var checkStartMs: Long = 0L
@@ -140,11 +134,6 @@ class MainActivity : AppCompatActivity() {
             addLogLine("[$ts] TEST $msg")
         }
     }
-
-    private val okHttp = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
 
     private val SEGMENT_COUNT = 16
     private val loadingSegments = mutableListOf<View>()
@@ -269,7 +258,6 @@ class MainActivity : AppCompatActivity() {
                     super.onPageFinished(view, url)
                     // Boot once: inject immediately after page load.
                     // (2026-09-30) The 25s cf_clearance gate was REMOVED: phone logs
-                    // proved the native OkHttp bridge succeeds without the cookie,
                     // so waiting up to 25s for it was pure latency.
                     if (!booted) waitClearanceThenBoot(0)
                 }
@@ -707,72 +695,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        /**
-         * Native CEIR API call over OkHttp (separate TLS stack from WebView,
-         * full browser-like headers, Chrome-like UA without "; wv").
-         * content.js still solves the fresh single-use Turnstile token per call
-         * in the WebView and passes it here; the token is never logged.
-         *
-         * Called on a WebView background thread → synchronous OkHttp is fine.
-         * Returns JSON string: {"status":200,"ok":true,"text":"..."}.
-         */
-        @JavascriptInterface
-        fun nativeApi(method: String, path: String, token: String, bodyJson: String?): String {
-            return try {
-                val sep = if (path.contains("?")) "&" else "?"
-                val url = "https://ceir.gov.mm$path${sep}altchaData=" +
-                        URLEncoder.encode(token, "UTF-8")
-                val cookie = try {
-                    android.webkit.CookieManager.getInstance().getCookie("https://ceir.gov.mm")
-                } catch (e: Exception) {
-                    null
-                }
-                val reqBuilder = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", chromeUA.ifEmpty { "Mozilla/5.0" })
-                    .header("Accept", "application/json, text/plain, */*")
-                    .header("Accept-Language", "en-US,en;q=0.9")
-                    .header("Origin", "https://ceir.gov.mm")
-                    .header("Referer", "https://ceir.gov.mm/pay-tax")
-                    .header("Sec-Fetch-Site", "same-origin")
-                    .header("Sec-Fetch-Mode", "cors")
-                    .header("Sec-Fetch-Dest", "empty")
-                if (cookie != null) reqBuilder.header("Cookie", cookie)
-                if (method == "POST") {
-                    val body = (bodyJson ?: "").toRequestBody("application/json; charset=utf-8".toMediaType())
-                    reqBuilder.post(body)
-                } else {
-                    reqBuilder.get()
-                }
-                okHttp.newCall(reqBuilder.build()).execute().use { resp ->
-                    val text = try {
-                        resp.body?.string() ?: ""
-                    } catch (e: Exception) {
-                        ""
-                    }
-                    Log.d("CEIR", "nativeApi $method $path → ${resp.code}")
-                    if (resp.code == 403) testLog("403 on $path mode=$uaMode (clearance needed)")
-                    JSONObject()
-                        .put("status", resp.code)
-                        .put("ok", resp.isSuccessful)
-                        .put("text", text)
-                        .toString()
-                }
-            } catch (e: Exception) {
-                Log.e("CEIR", "nativeApi error", e)
-                JSONObject()
-                    .put("status", 0)
-                    .put("ok", false)
-                    .put("text", "native error: ${e.message}")
-                    .toString()
-            }
-        }
-
-        /**
-         * IRD submit (smali submitToIrd shape): POST form EncryptedPayload to
-         * onlinepayment.ird.gov.mm, return {"status":..,"ok":..,"text":html}.
-         * Payload value never logged.
-         */
+        /** IRD portal: POST form EncryptedPayload in WebView. Payload never logged. */
         @JavascriptInterface
         fun openIrdPortal(encryptedPayload: String) {
             runOnUiThread {
@@ -780,103 +703,6 @@ class MainActivity : AppCompatActivity() {
                     val data = ("EncryptedPayload=" + java.net.URLEncoder.encode(encryptedPayload, "UTF-8")).toByteArray(Charsets.UTF_8)
                     webView.postUrl("https://onlinepayment.ird.gov.mm/transaction/ird/v2.0/request", data)
                 } catch (e: Exception) { Log.e("CEIR", "openIrdPortal error", e) }
-            }
-        }
-
-        @JavascriptInterface
-        fun nativeIrd(encryptedPayload: String): String {
-            return try {
-                val form = okhttp3.FormBody.Builder()
-                    .add("EncryptedPayload", encryptedPayload)
-                    .build()
-                val req = Request.Builder()
-                    .url("https://onlinepayment.ird.gov.mm/transaction/ird/v2.0/request")
-                    .header("Origin", "https://ceir.gov.mm")
-                    .header("Referer", "https://ceir.gov.mm/pay-tax")
-                    .header("User-Agent", chromeUA.ifEmpty { "Mozilla/5.0" })
-                    .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8")
-                    .header("Accept-Language", "en-US,en;q=0.9")
-                    .post(form)
-                    .build()
-                okHttp.newCall(req).execute().use { resp ->
-                    val text = try { resp.body?.string() ?: "" } catch (e: Exception) { "" }
-                    Log.d("CEIR", "nativeIrd -> ${resp.code} len=${text.length}")
-                    JSONObject().put("status", resp.code).put("ok", resp.isSuccessful).put("text", text).toString()
-                }
-            } catch (e: Exception) {
-                Log.e("CEIR", "nativeIrd error", e)
-                JSONObject().put("status", 0).put("ok", false).put("text", "native error: ${e.message}").toString()
-            }
-        }
-
-
-        /** KBZ order (dex createKbzOrder exact): POST IRD pwa/order/create. */
-        @JavascriptInterface
-        fun nativeKbzOrder(processId: String, referenceId: String, amount: String, tin: String, taxType: String): String {
-            return try {
-                val body = JSONObject().put("referenceId", referenceId).put("amount", amount)
-                    .put("processId", processId).put("tin", tin).put("taxType", taxType).toString()
-                val req = Request.Builder()
-                    .url("https://onlinepayment.ird.gov.mm/payment/kbz/pwa/order/create")
-                    .header("Origin", "https://onlinepayment.ird.gov.mm")
-                    .header("Referer", "https://onlinepayment.ird.gov.mm/payment/kbz/redirect")
-                    .header("User-Agent", chromeUA.ifEmpty { "Mozilla/5.0" })
-                    .header("Accept", "*/*").header("Content-Type", "application/json")
-                    .post(body.toRequestBody("application/json".toMediaType())).build()
-                okHttp.newCall(req).execute().use { resp ->
-                    val text = try { resp.body?.string() ?: "" } catch (e: Exception) { "" }
-                    Log.d("CEIR", "nativeKbzOrder -> ${resp.code} len=${text.length}")
-                    JSONObject().put("status", resp.code).put("ok", resp.isSuccessful).put("text", text).toString()
-                }
-            } catch (e: Exception) {
-                JSONObject().put("status", 0).put("ok", false).put("text", "native error: ${e.message}").toString()
-            }
-        }
-
-        /** KBZ token (dex getKbzToken): parse redirectUrl appid/merch_code/prepay_id,
-         *  POST api.kbzpay.com/web/gateway applyTokenForPWA. Sign formula UNKNOWN - not guessed. */
-        @JavascriptInterface
-        fun nativeKbzToken(redirectUrl: String): String {
-            return try {
-                val u = Uri.parse(redirectUrl)
-                val biz = JSONObject().put("prepay_id", u.getQueryParameter("prepay_id") ?: "")
-                    .put("merch_code", u.getQueryParameter("merch_code") ?: "")
-                    .put("appid", u.getQueryParameter("appid") ?: "")
-                val reqObj = JSONObject().put("biz_content", biz)
-                    .put("nonce_str", java.util.UUID.randomUUID().toString().replace("-", ""))
-                    .put("timestamp", (System.currentTimeMillis() / 1000).toString())
-                    .put("sign_type", "SHA256").put("method", "kbz.payment.applyTokenForPWA").put("version", "1.0")
-                val body = JSONObject().put("Request", reqObj).toString()
-                val req = Request.Builder().url("https://api.kbzpay.com/web/gateway")
-                    .header("Content-Type", "application/json")
-                    .header("Origin", "https://onlinepayment.ird.gov.mm")
-                    .header("Referer", "https://onlinepayment.ird.gov.mm/")
-                    .header("User-Agent", chromeUA.ifEmpty { "Mozilla/5.0" })
-                    .post(body.toRequestBody("application/json".toMediaType())).build()
-                okHttp.newCall(req).execute().use { resp ->
-                    val text = try { resp.body?.string() ?: "" } catch (e: Exception) { "" }
-                    val token = try { JSONObject(text).optJSONObject("Response")?.optString("token") ?: "" } catch (e: Exception) { "" }
-                    Log.d("CEIR", "nativeKbzToken -> ${resp.code} hasToken=${token.isNotEmpty()}")
-                    JSONObject().put("status", resp.code).put("ok", token.isNotEmpty()).put("token", token).toString()
-                }
-            } catch (e: Exception) {
-                JSONObject().put("status", 0).put("ok", false).put("token", "").toString()
-            }
-        }
-
-        /** Open KPay app via kbzpay:// (dex launchKbzWithDelay), package fallback market. */
-        @JavascriptInterface
-        fun openKbzPay(url: String) {
-            runOnUiThread {
-                try {
-                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    i.addCategory(Intent.CATEGORY_BROWSABLE); i.setPackage("com.kbzbank.kpay")
-                    startActivity(i)
-                } catch (e: Exception) {
-                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e2: Exception) {
-                        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.kbzbank.kpay"))) } catch (e3: Exception) {}
-                    }
-                }
             }
         }
 
