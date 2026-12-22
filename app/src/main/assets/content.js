@@ -902,7 +902,7 @@ function buildResultJson(list, info, brand, model) {
 var __cxr_state = null;
 function fieldHtml(id, label, type, val) {
   return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">' + esc(label) + '</div>'
-    + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px"></div>';
+    + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" style="width:100%;box-sizing:border-box;height:46px;padding:0 12px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px"></div>';
 }
 function selectHtml(id, label) {
   return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">' + esc(label) + '</div>'
@@ -929,8 +929,8 @@ var NID_STATES = ['၁','၂','၃','၄','၅','၆','၇','၈','၉','၁၀'
 var NID_TOWNSHIPS = {"၁": ["ဗမန", "ဒဖယ", "ဟပန", "ကမန", "ကမတ", "ကပတ", "ခဘဒ", "ခလဖ", "ခဖန", "လဂန", "မကန", "မကတ", "မခဘ", "မလန", "မမန", "မညန", "မစန", "နမန", "ပနဒ", "ပတအ", "ပဝန", "ဖကန", "ဆဘန", "ဆဒန", "ဆလန", "ဆပဘ", "တနန", "ဝမန", "ရဗယ", "ရကန", "အဂယ", "ဆဘတ"], "၂": ["ဘလခ", "ဒမဆ", "လကန", "မစန", "ဖဆန", "ဖရဆ", "ရတန", "ရသန"], "၃": ["ဘအန", "ဘဂလ", "ဘကလ", "ဘသဆ", "ကဒန", "ကကရ", "ကမမ", "ကဆက", "လဘန", "လသန", "မဝတ", "ပကန", "ဖအန", "ဖပန", "စကလ", "သတက", "သတန", "ဝလမ", "ရရသ"], "၄": ["ဟခန", "ထတလ", "ကခန", "ကပလ", "မတန", "မတပ", "ပလဝ", "ဖလန", "ဆမန", "တတန", "တဇန", "ရခဒ", "ရဇန"], "၅": ["အတန", "အရတ", "ဗမန", "ဘတလ", "ဒဟန", "ဒပယ", "ဟမလ", "ဆမရ", "ထခန", "ထပခ", "ကဘလ", "ကလထ", "ကလန", "ကလတ", "ကလဝ", "ကမန", "ကနန", "ကသန", "ခဥန", "ခဥတ", "ခပန", "ခတန", "လဟန", "လရန", "မကန", "မလန", "မမန", "မမတ", "မပလ", "မသန", "မရန", "နယန", "ငဇန", "ပလဘ", "ပလန", "ပဆန", "ဖပန", "စကန", "ဆလက", "တမန", "တဆန", "ဝလန", "ဝသန", "ရဘန", "ယမပ", "ရဥန", "ရသက"], "၆": ["ဘပန", "ထဝန", "ကလအ", "ကစန", "ကသန", "ကရရ", "ခမက", "လလန", "မအန", "မအရ", "မမန", "မတန", "ငရက", "ပကမ", "ပလန", "ပလတ", "တနသ", "တသရ", "သရခ", "ရဖန"], "၇": ["အဖန", "အတန", "ဒဥန", "ထတပ", "ကကန", "ကပက", "ကတခ", "ကတတ", "ကဝန", "လပတ", "မဒန", "မလန", "မညန", "နတလ", "ညလပ", "ပခန", "ပခတ", "ပမန", "ပနက", "ပတလ", "ပတန", "ပတဆ", "ပတတ", "ဖမန", "တငန", "သကန", "သနပ", "သဆန", "သဝတ", "ဝမန", "ရကန", "ရတန", "ရတရ", "ဇကန"], "၈": ["အလန", "ဂဂန", "ထလန", "ကထန", "ကမန", "ခမန", "မဘန", "မထန", "မကန", "မလန", "မမန", "မတန", "မသန", "နမန", "ငဖန", "ပခက", "ပမန", "ပဖန", "စကန", "စလန", "ဆမန", "ဆပဝ", "ဆဖန", "စတရ", "တတက", "သရန", "ရမန", "ရနခ", "ရစက"], "၉": ["အမရ", "အမဇ", "ဥတသ", "ဒခသ", "ကမန", "ကပတ", "ကဆန", "ခအဇ", "ခမစ", "လဝန", "မဟမ", "မထလ", "မကန", "မခန", "မလန", "မမန", "မနမ", "မနတ", "မတရ", "မသန", "မရမ", "မရတ", "နထက", "ငသရ", "ငဇန", "ညဥန", "ပဘန", "ပဗသ", "ပကခ", "ပမန", "ပဥလ", "ပသက", "စကန", "စကတ", "တကန", "တကတ", "တတဥ", "တသန", "သပက", "သစန", "ဝတန", "ရကန", "ရမသ", "ဇဗသ", "ဇယသ"], "၁၀": ["ဘလန", "ကထန", "ကခမ", "ကမရ", "ခဆန", "ခဇန", "လမန", "မဒန", "မလမ", "ပမန", "သထန", "သဖရ", "ရမန"], "၁၁": ["အမန", "ဘသတ", "ဂမန", "ကဖန", "ကတလ", "ကတန", "မအန", "မအတ", "မဥန", "မပန", "မပတ", "ပတန", "ပဏတ", "ပနတ", "စတန", "တကန", "တပဝ", "သတန", "ရဗန", "ရသတ", "မတန", "ပဏက"], "၁၂": ["အလန", "အစန", "ဗဟန", "ဗတထ", "ဒဂမ", "ဒဂန", "ဒဂဆ", "ဒဂတ", "ဒဂရ", "ဒလန", "ဒပန", "ထတပ", "ကကက", "ကခက", "ကမန", "ကမတ", "ကမရ", "ကတန", "ကတတ", "ခရန", "လကန", "လမန", "လမတ", "လသန", "လသယ", "မဘန", "မဂဒ", "မဂတ", "မရက", "ဥကမ", "ဥကတ", "ပဘတ", "ပဇတ", "ဆကခ", "ဆကန", "စခန", "တကန", "တမန", "တတထ", "တတန", "သဃက", "သကတ", "သခန", "သလန", "ရကန", "ရပသ", "လယရ", "လယန"], "၁၃": ["အပန", "အတန", "အသယ", "ဟဟန", "ဟမန", "ဟပန", "ဟပတ", "ကဟန", "ကကန", "ကခန", "ကလဒ", "ကလထ", "ကလန", "ကလတ", "ကမန", "ကတလ", "ကတန", "ကတတ", "ကသန", "ခလန", "ခရဟ", "လကန", "လခန", "လခတ", "လလန", "လရန", "မဘန", "မဟရ", "မထန", "မထတ", "မကန", "မကတ", "မခန", "မခတ", "မလန", "မလတ", "မမထ", "မမန", "မမတ", "မနန", "မငန", "မပန", "မပတ", "မဖန", "မဖတ", "မယတ", "မဆန", "မစတ", "မဆတ", "မတန", "မတတ", "မယထ", "မယန", "မရန", "မရတ", "နဆန", "နခန", "နခတ", "နမတ", "နဖန", "နစန", "နတရ", "ညရန", "ပလန", "ပလတ", "ပပက", "ပဆန", "ပဆတ", "ပတယ", "ပဝန", "ဖခန", "ဆဆန", "တကန", "တခလ", "တလန", "တမည", "တတန", "တယန", "သနန", "သပန", "ရငန", "ရညန", "ရစန", "ပယန"], "၁၄": ["အဂပ", "အမန", "အမတ", "ဘကလ", "ဒဒရ", "ဓနဖ", "ဟကက", "ဟသတ", "ကကထ", "ကကန", "ကခန", "ကလန", "ကပန", "လမန", "လပတ", "မအန", "မအပ", "မမက", "မမန", "ငပတ", "ငဆန", "ငသခ", "ငရက", "ညတန", "ပစလ", "ပတန", "ပသအ", "ပသန", "ပသရ", "ဖပန", "သပန", "ဝခမ", "ရကန", "ရသယ", "ဇလန"]};
 var NID_CITIZENSHIP = [{display:'နိုင်',code:'N'},{display:'ဧည့်',code:'AC'},{display:'ပြု',code:'NC'},{display:'စ',code:'V'}];
 function nidSelectHtml(id, label) {
-  return '<div><div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">' + esc(label) + '</div>'
-    + '<select id="' + id + '" style="width:100%;box-sizing:border-box;padding:12px 6px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff"></select></div>';
+  return '<div><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(label) + '</div>'
+    + '<select id="' + id + '" style="width:100%;height:46px;box-sizing:border-box;padding:0 4px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff"></select></div>';
 }
 function fillNidTownships(state, restore) {
   var el = document.getElementById('f-nidTownship'); if (!el) return;
@@ -1127,6 +1127,9 @@ window.__cxr_register = function () {
   mark('t_register_open', {});
   var list = __cxr_state.list || [];
   var cols = list.map(function (r, i) { return statusColHtml(r, i, true); }).join('');
+  var states = list.map(function (r) { return paidStateOf(r.paymentState); });
+  var mixed = states.indexOf('paid') !== -1 && states.indexOf('unpaid') !== -1; // Paid/Unpaid
+  __cxr_state.mixed = mixed;
   setHtml(headerHtml('register')
     + profileRowHtml()
     + deviceCardHtml(__cxr_state.info || {}, (__cxr_state.brand || ''), (__cxr_state.model || ''))
@@ -1135,10 +1138,10 @@ window.__cxr_register = function () {
     + '<div class="cxr-card"><h3>📝 Register</h3>'
     + '<div id="cxr-ts-slot"></div></div>'
     + '<div class="cxr-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">4</span> National ID</h3>'
-    + '<div style="display:flex;gap:8px"><div style="flex:1">' + nidSelectHtml('f-nidState', 'State/Division') + '</div>'
-    + '<div style="flex:1">' + nidSelectHtml('f-nidTownship', 'Township') + '</div>'
-    + '<div style="flex:1.4">' + nidSelectHtml('f-nidCitizenship', 'Type of Citizenship') + '</div>'
-    + '<div style="flex:1">' + fieldHtml('f-nidRegNo', 'Register No') + '</div></div>'
+    + '<div style="display:flex;gap:6px;align-items:flex-end"><div style="flex:0 0 64px">' + nidSelectHtml('f-nidState', 'State/Div.') + '</div>'
+    + '<div style="flex:0 0 86px">' + nidSelectHtml('f-nidTownship', 'Township') + '</div>'
+    + '<div style="flex:0 0 78px">' + nidSelectHtml('f-nidCitizenship', 'Citizenship') + '</div>'
+    + '<div style="flex:1;min-width:0">' + fieldHtml('f-nidRegNo', 'Register No') + '</div></div>'
     + '<input id="f-nationalId" type="hidden"></div>'
     + '<div class="cxr-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">5</span> Personal Info</h3>'
     + fieldHtml('f-fullName', 'Full Name *')
@@ -1152,17 +1155,16 @@ window.__cxr_register = function () {
     + fieldHtml('f-phone', 'Phone *', 'tel')
     + '<div style="display:flex;gap:8px"><div style="flex:1">' + selectHtml('f-region', 'Tax Office State') + '</div>'
     + '<div style="flex:1">' + selectHtml('f-taxOffice', 'Tax Office') + '</div></div>'
-    + selectHtml('f-docType', 'Document type')
-    + fieldHtml('f-taxpayerType', 'Taxpayer type', 'text', 'LEGAL_INDIVIDUAL')
-    + '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:10px"><input id="f-isForeigner" type="checkbox"> Foreigner</label>'
     + '<div id="f-err"></div></div>'
-    + '<button class="cxr-btn" style="background:#FDECEC;border:2px solid #B3261E;color:#7F1D1D" onclick="document.getElementById(\'cxr-evidence-card\').scrollIntoView({behavior:\'smooth\'})">Evidences</button>'
-    + '<div class="cxr-card" id="cxr-evidence-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">6</span> Upload Evidences</h3>'
-    + evidenceFieldHtml('imeiScreenshot', '*#06# screenshot')
-    + evidenceFieldHtml('nrcFront', 'NRC - Front')
-    + evidenceFieldHtml('nrcBack', 'NRC - Back')
-    + '</div>'
-    + '<button class="cxr-btn cxr-bp" onclick="__cxr_submitRegister()">Confirm &amp; Submit</button>'
+    + (mixed
+      ? '<button class="cxr-btn" style="background:#FDECEC;border:2px solid #B3261E;color:#7F1D1D" onclick="__cxr_showEvidences()">Evidences</button>'
+        + '<div class="cxr-card" id="cxr-evidence-card" style="display:none"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">6</span> Upload Evidences</h3>'
+        + evidenceFieldHtml('imeiScreenshot', '*#06# screenshot')
+        + evidenceFieldHtml('nrcFront', 'NRC - Front')
+        + evidenceFieldHtml('nrcBack', 'NRC - Back')
+        + '</div>'
+        + '<button class="cxr-btn cxr-bp" onclick="__cxr_submitRegister()">Confirm &amp; Submit</button>'
+      : '<button class="cxr-btn cxr-bp" onclick="__cxr_submitRegister()">Register &amp; Calculate</button>')
     + buttonsHtml() + creditHtml());
   initNidSelects((activeProfile() || {}).data || {});
   applyProfile();
@@ -1174,10 +1176,6 @@ window.__cxr_register = function () {
     fillSelect('f-region', listOf(r.json), 'code', ['nameMm', 'nameEn', 'code']);
     if (saved.region) { setVal('f-region', saved.region); loadRegionLists(saved.region, saved); }
   }).catch(function () { fillSelect('f-region', [], 'code', []); });
-  apiJSON('GET', '/openapi/API/Filters/document-type', null).then(function (r) {
-    fillSelect('f-docType', listOf(r.json), 'id', ['type', 'typeValue']);
-    if (saved.docType) setVal('f-docType', saved.docType);
-  }).catch(function () {});
   var reg = document.getElementById('f-region');
   reg.onchange = function () { if (reg.value) loadRegionLists(reg.value, {}); persistProfile(); };
   function loadRegionLists(code, restore) {
@@ -1188,6 +1186,11 @@ window.__cxr_register = function () {
   }
 };
 function formVal(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
+window.__cxr_showEvidences = function () {
+  var c = document.getElementById('cxr-evidence-card');
+  if (c) { c.style.display = ''; c.scrollIntoView({ behavior: 'smooth' }); }
+  mark('t_evidences_show', {});
+};
 window.__cxr_submitRegister = function () {
   var nid = formVal('f-nationalId');
   if (formVal('f-nidState') && formVal('f-nidRegNo')) {
@@ -1205,8 +1208,8 @@ window.__cxr_submitRegister = function () {
   persistProfile();
   var applicant = {
     id: null, requestId: null,
-    taxpayerType: formVal('f-taxpayerType') || 'LEGAL_INDIVIDUAL',
-    isForeigner: !!(document.getElementById('f-isForeigner') || {}).checked,
+    taxpayerType: (__cxr_state && __cxr_state.mixed) ? 'ADDITIONAL_INDIVIDUAL' : 'LEGAL_INDIVIDUAL',
+    isForeigner: false,
     tin: null,
     fullName: formVal('f-fullName'), nationalId: nid,
     birthday: bday, phone: formVal('f-phone'),
@@ -1253,10 +1256,12 @@ function renderDeclaration(reg) {
     + kvHtml('Reason', reg.Reason)
     + sumHtml
     + '<div id="cxr-ts-slot"></div>'
-    + '<button class="cxr-btn cxr-bp" onclick="__cxr_pay()">💳 Pay ငွေချေမယ်</button>'
+    + '<button class="cxr-btn cxr-bp" onclick="__cxr_pay(\'ird\')">IRD Pay</button>'
+    + '<button class="cxr-btn" style="background:#FDECEC;border:2px solid #B3261E;color:#7F1D1D" onclick="__cxr_pay(\'kbzapp\')">KBZ Pay App</button>'
+    + '<button class="cxr-btn" style="background:#EFF6FF;border:2px solid #2456D6;color:#2456D6" onclick="__cxr_pay(\'kbzqr\')">KBZPay QR</button>'
     + '</div>' + buttonsHtml() + creditHtml());
 }
-window.__cxr_pay = function () {
+window.__cxr_pay = function (method) { method = method || 'ird';
   var hash = __cxr_state && __cxr_state.declarationHash;
   if (!hash) { renderError('Declaration hash မရှိ — Register ပြန်တင်ပါ'); return; }
   mark('t_pay_start', {});
@@ -1291,7 +1296,35 @@ window.__cxr_pay = function () {
       var amt = (html.match(/"?amount"?\s*:\s*"?([0-9.]+)"?/i) || [])[1] || '';
       var tin = (html.match(/"?tin_number"?\s*:\s*"?([^",}]+)"?/i) || [])[1] || '';
       mark('t_pay_ird_ok', { has_process: !!pid, has_ref: !!rid });
-      renderPayResult('🧾 IRD ရပြီ', kvHtml('Process ID', pid) + kvHtml('IRD reference', rid) + kvHtml('Amount', amt) + kvHtml('TIN', tin));
+      var type = (html.match(/"?type"?\s*:\s*"?([^",}]+)"?/i) || [])[1] || '';
+      if (method === 'ird') {
+        renderPayResult('🧾 IRD ရပြီ', kvHtml('Process ID', pid) + kvHtml('IRD reference', rid) + kvHtml('Amount', amt) + kvHtml('TIN', tin));
+        return pollPayResult(0);
+      }
+      // KBZ exact dex flow: createKbzOrder -> redirectUrl -> getKbzToken -> kbzpay://
+      setLoadMsg('KBZ Pay order ပြင်နေ...');
+      var orderText = '';
+      try { orderText = Android.nativeKbzOrder(pid, rid, amt, tin, type); } catch (e) { throw new Error('KBZ order bridge မရ'); }
+      var oj = null; try { oj = JSON.parse(orderText); } catch (e) {}
+      var obody = null; try { obody = JSON.parse((oj && oj.text) || '{}'); } catch (e) {}
+      var redirectUrl = (obody && (obody.redirectUrl || (obody.data && obody.data.redirectUrl))) || '';
+      if (!redirectUrl) throw new Error('KBZ redirectUrl မတွေ့');
+      mark('t_kbz_order_ok', {});
+      var tokenText = '';
+      try { tokenText = Android.nativeKbzToken(redirectUrl); } catch (e) {}
+      var tj = null; try { tj = JSON.parse(tokenText); } catch (e) {}
+      var token = (tj && tj.token) || '';
+      mark('t_kbz_token', { has_token: !!token });
+      if (method === 'kbzapp') {
+        var deep = 'kbzpay://pay?' + (token ? 'token=' + encodeURIComponent(token) : '');
+        try { Android.openKbzPay(deep); } catch (e) {}
+        renderPayResult('KBZ Pay App ဖွင့်ပြီ', kvHtml('Amount', amt) + '<div style="font-size:13px;color:#64748B">KBZ Pay မှာ ငွေချေပြီး ဒီနေရာ ပြန်လာပါ</div>');
+      } else {
+        renderPayResult('KBZPay QR', kvHtml('Amount', amt)
+          + '<div style="border:2px dashed #2456D6;border-radius:14px;padding:18px;text-align:center;word-break:break-all;font-size:12px">'
+          + esc(token ? ('kbzpay://pay?token=' + token) : redirectUrl) + '</div>'
+          + '<div style="font-size:13px;color:#64748B;margin-top:8px">QR scan ချေရန် link — QR ပုံ တိတိကျကျ မပိတ်နိုင်သေး (UNKNOWN)</div>');
+      }
       return pollPayResult(0);
     })
     .catch(function (e) {
