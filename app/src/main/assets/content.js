@@ -1082,7 +1082,7 @@ function __cxr_profileDialog(title, initial, okLabel, onOk) {
   ok.setAttribute('style', 'background:#2563eb;color:#fff;border:0;border-radius:999px;padding:9px 22px;font-size:14px;font-weight:600');
   ok.onclick = function () { var v = input ? input.value : true; wrap.remove(); onOk(v); };
   row.appendChild(cancel); row.appendChild(ok); sheet.appendChild(row);
-  wrap.appendChild(sheet); document.body.appendChild(wrap);
+  wrap.appendChild(sheet); ensureOverlay().appendChild(wrap);
   if (input) { input.focus(); input.select(); }
 }
 window.__cxr_profileSelect = function (v) { __profiles.active = parseInt(v, 10) || 0; saveProfiles(__profiles); mark('t_profile_select', {}); window.__cxr_register(); };

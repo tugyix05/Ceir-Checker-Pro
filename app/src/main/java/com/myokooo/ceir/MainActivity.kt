@@ -136,10 +136,10 @@ class MainActivity : AppCompatActivity() {
     private fun uaForMode(mode: String, defaultUA: String): String = defaultUA.replace("; wv", "")
 
     private fun testLog(msg: String) {
-        Log.d("CEIR", "TEST $msg")
+        Log.d("CEIR", msg)
         runOnUiThread {
             val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
-            addLogLine("[$ts] TEST $msg")
+            addLogLine("[$ts] $msg")
         }
     }
 
@@ -218,7 +218,7 @@ class MainActivity : AppCompatActivity() {
                 val defaultUA = userAgentString
                 chromeUA = uaForMode(uaMode, defaultUA)
                 userAgentString = chromeUA
-                Log.d("CEIR", "TEST UA mode=$uaMode wv=${chromeUA.contains("; wv")}")
+                Log.d("CEIR", "UA mode=$uaMode wv=${chromeUA.contains("; wv")}")
             }
 
             android.webkit.CookieManager.getInstance().setAcceptCookie(true)

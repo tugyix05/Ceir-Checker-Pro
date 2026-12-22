@@ -21,15 +21,17 @@ object TaxLogic {
     fun key(brand: String, model: String): String =
         brand.trim().lowercase(Locale.ROOT) + "|" + model.trim().lowercase(Locale.ROOT)
 
-    // Locked parse: trim, strip commas, strip one trailing Ks, digits only.
+    // Parse: any currency letters/symbols as prefix and/or suffix
+    // (Ks, MMK, $, ...), commas/spaces in amount; digits exact.
+    // Decimal, negative, or letters inside the amount stay Invalid.
     fun parseTaxRaw(raw: String?): TaxParse {
         if (raw == null) return TaxParse.Blank
-        var s = raw.trim()
+        val s = raw.trim().replace(",", "")
         if (s.isEmpty()) return TaxParse.Blank
-        s = s.replace(",", "")
-        if (s.endsWith("Ks")) s = s.dropLast(2).trim()
-        if (s.isEmpty() || !s.all { it.isDigit() }) return TaxParse.Invalid
-        val v = s.toLongOrNull() ?: return TaxParse.Invalid
+        val m = Regex("""^[^\d\-+.]*?(\d(?:[\d ]*\d)?)[^\d\-+.]*$""").matchEntire(s)
+            ?: return TaxParse.Invalid
+        val digits = m.groupValues[1].replace(" ", "")
+        val v = digits.toLongOrNull() ?: return TaxParse.Invalid
         if (v <= 0) return TaxParse.Invalid
         return TaxParse.Value(v)
     }
