@@ -665,6 +665,37 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /**
+         * IRD submit (smali submitToIrd shape): POST form EncryptedPayload to
+         * onlinepayment.ird.gov.mm, return {"status":..,"ok":..,"text":html}.
+         * Payload value never logged.
+         */
+        @JavascriptInterface
+        fun nativeIrd(encryptedPayload: String): String {
+            return try {
+                val form = okhttp3.FormBody.Builder()
+                    .add("EncryptedPayload", encryptedPayload)
+                    .build()
+                val req = Request.Builder()
+                    .url("https://onlinepayment.ird.gov.mm/transaction/ird/v2.0/request")
+                    .header("Origin", "https://ceir.gov.mm")
+                    .header("Referer", "https://ceir.gov.mm/pay-tax")
+                    .header("User-Agent", chromeUA.ifEmpty { "Mozilla/5.0" })
+                    .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8")
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .post(form)
+                    .build()
+                okHttp.newCall(req).execute().use { resp ->
+                    val text = try { resp.body?.string() ?: "" } catch (e: Exception) { "" }
+                    Log.d("CEIR", "nativeIrd -> ${resp.code} len=${text.length}")
+                    JSONObject().put("status", resp.code).put("ok", resp.isSuccessful).put("text", text).toString()
+                }
+            } catch (e: Exception) {
+                Log.e("CEIR", "nativeIrd error", e)
+                JSONObject().put("status", 0).put("ok", false).put("text", "native error: ${e.message}").toString()
+            }
+        }
+
         @JavascriptInterface
         fun onResult(json: String) {
             mark("run_end", "\"outcome\":\"ok\""); testLog("result ok mode=$uaMode elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms")
