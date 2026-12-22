@@ -3,6 +3,7 @@ package com.myokooo.ceir
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -794,6 +795,77 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 Log.e("CEIR", "nativeIrd error", e)
                 JSONObject().put("status", 0).put("ok", false).put("text", "native error: ${e.message}").toString()
+            }
+        }
+
+
+        /** KBZ order (dex createKbzOrder exact): POST IRD pwa/order/create. */
+        @JavascriptInterface
+        fun nativeKbzOrder(processId: String, referenceId: String, amount: String, tin: String, taxType: String): String {
+            return try {
+                val body = JSONObject().put("referenceId", referenceId).put("amount", amount)
+                    .put("processId", processId).put("tin", tin).put("taxType", taxType).toString()
+                val req = Request.Builder()
+                    .url("https://onlinepayment.ird.gov.mm/payment/kbz/pwa/order/create")
+                    .header("Origin", "https://onlinepayment.ird.gov.mm")
+                    .header("Referer", "https://onlinepayment.ird.gov.mm/payment/kbz/redirect")
+                    .header("User-Agent", chromeUA.ifEmpty { "Mozilla/5.0" })
+                    .header("Accept", "*/*").header("Content-Type", "application/json")
+                    .post(body.toRequestBody("application/json".toMediaType())).build()
+                okHttp.newCall(req).execute().use { resp ->
+                    val text = try { resp.body?.string() ?: "" } catch (e: Exception) { "" }
+                    Log.d("CEIR", "nativeKbzOrder -> ${resp.code} len=${text.length}")
+                    JSONObject().put("status", resp.code).put("ok", resp.isSuccessful).put("text", text).toString()
+                }
+            } catch (e: Exception) {
+                JSONObject().put("status", 0).put("ok", false).put("text", "native error: ${e.message}").toString()
+            }
+        }
+
+        /** KBZ token (dex getKbzToken): parse redirectUrl appid/merch_code/prepay_id,
+         *  POST api.kbzpay.com/web/gateway applyTokenForPWA. Sign formula UNKNOWN - not guessed. */
+        @JavascriptInterface
+        fun nativeKbzToken(redirectUrl: String): String {
+            return try {
+                val u = Uri.parse(redirectUrl)
+                val biz = JSONObject().put("prepay_id", u.getQueryParameter("prepay_id") ?: "")
+                    .put("merch_code", u.getQueryParameter("merch_code") ?: "")
+                    .put("appid", u.getQueryParameter("appid") ?: "")
+                val reqObj = JSONObject().put("biz_content", biz)
+                    .put("nonce_str", java.util.UUID.randomUUID().toString().replace("-", ""))
+                    .put("timestamp", (System.currentTimeMillis() / 1000).toString())
+                    .put("sign_type", "SHA256").put("method", "kbz.payment.applyTokenForPWA").put("version", "1.0")
+                val body = JSONObject().put("Request", reqObj).toString()
+                val req = Request.Builder().url("https://api.kbzpay.com/web/gateway")
+                    .header("Content-Type", "application/json")
+                    .header("Origin", "https://onlinepayment.ird.gov.mm")
+                    .header("Referer", "https://onlinepayment.ird.gov.mm/")
+                    .header("User-Agent", chromeUA.ifEmpty { "Mozilla/5.0" })
+                    .post(body.toRequestBody("application/json".toMediaType())).build()
+                okHttp.newCall(req).execute().use { resp ->
+                    val text = try { resp.body?.string() ?: "" } catch (e: Exception) { "" }
+                    val token = try { JSONObject(text).optJSONObject("Response")?.optString("token") ?: "" } catch (e: Exception) { "" }
+                    Log.d("CEIR", "nativeKbzToken -> ${resp.code} hasToken=${token.isNotEmpty()}")
+                    JSONObject().put("status", resp.code).put("ok", token.isNotEmpty()).put("token", token).toString()
+                }
+            } catch (e: Exception) {
+                JSONObject().put("status", 0).put("ok", false).put("token", "").toString()
+            }
+        }
+
+        /** Open KPay app via kbzpay:// (dex launchKbzWithDelay), package fallback market. */
+        @JavascriptInterface
+        fun openKbzPay(url: String) {
+            runOnUiThread {
+                try {
+                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    i.addCategory(Intent.CATEGORY_BROWSABLE); i.setPackage("com.kbzbank.kpay")
+                    startActivity(i)
+                } catch (e: Exception) {
+                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e2: Exception) {
+                        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.kbzbank.kpay"))) } catch (e3: Exception) {}
+                    }
+                }
             }
         }
 
