@@ -774,6 +774,17 @@ class MainActivity : AppCompatActivity() {
          * Payload value never logged.
          */
         @JavascriptInterface
+        @JavascriptInterface
+        fun openIrdPortal(encryptedPayload: String) {
+            runOnUiThread {
+                try {
+                    val data = ("EncryptedPayload=" + java.net.URLEncoder.encode(encryptedPayload, "UTF-8")).toByteArray(Charsets.UTF_8)
+                    webView.postUrl("https://onlinepayment.ird.gov.mm/transaction/ird/v2.0/request", data)
+                } catch (e: Exception) { Log.e("CEIR", "openIrdPortal error", e) }
+            }
+        }
+
+        @JavascriptInterface
         fun nativeIrd(encryptedPayload: String): String {
             return try {
                 val form = okhttp3.FormBody.Builder()
