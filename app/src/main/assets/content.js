@@ -1050,18 +1050,45 @@ function profileRowHtml() {
   var opts = __profiles.list.map(function (pr, i) {
     return '<option value="' + i + '"' + (i === __profiles.active ? ' selected' : '') + '>' + esc(pr.name) + '</option>';
   }).join('');
-  function btn(label, fn) { return '<button class="cxr-copy" style="flex:0 0 44px;height:44px;padding:0;text-align:center" onclick="' + fn + '">' + label + '</button>'; }
-  return '<div class="cxr-card" style="display:flex;gap:6px;align-items:center;padding:12px">'
-    + '<select id="cxr-profile-sel" onchange="__cxr_profileSelect(this.value)" style="flex:1;min-width:0;height:44px;padding:0 10px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff">' + opts + '</select>'
+  function btn(label, fn) { return '<button style="flex:0 0 auto;padding:6px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px;background:#fff;text-align:center" onclick="' + fn + '">' + label + '</button>'; }
+  return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px">'
+    + '<select id="cxr-profile-sel" onchange="__cxr_profileSelect(this.value)" style="flex:1;min-width:0;padding:9px 8px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:14px;background:#f8fafc">' + opts + '</select>'
     + btn('+', '__cxr_profileAdd()') + btn('✎', '__cxr_profileRename()') + btn('🗑', '__cxr_profileDel()')
     + btn('📤', '__cxr_profileExport()') + btn('📥', '__cxr_profileImport()')
     + '<input id="cxr-profile-file" type="file" accept="application/json,.json" style="display:none" onchange="__cxr_profileImportFile(this)">'
     + '</div>';
 }
+function __cxr_profileDialog(title, initial, okLabel, onOk) {
+  var old = document.getElementById('cxr-profile-dialog'); if (old) old.remove();
+  var wrap = document.createElement('div'); wrap.id = 'cxr-profile-dialog';
+  wrap.setAttribute('style', 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box');
+  var sheet = document.createElement('div');
+  sheet.setAttribute('style', 'background:#fff;border-radius:24px;padding:22px;width:100%;max-width:420px;box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,.25)');
+  var h = document.createElement('div'); h.textContent = title;
+  h.setAttribute('style', 'font-size:16px;font-weight:600;color:#111;margin-bottom:14px');
+  sheet.appendChild(h);
+  var input = null;
+  if (initial != null) {
+    input = document.createElement('input'); input.type = 'text'; input.value = initial;
+    input.setAttribute('style', 'width:100%;box-sizing:border-box;border:1.5px solid #cbd5e1;border-radius:12px;padding:11px 12px;font-size:15px;color:#111');
+    sheet.appendChild(input);
+  }
+  var row = document.createElement('div');
+  row.setAttribute('style', 'display:flex;justify-content:flex-end;gap:10px;margin-top:18px');
+  var cancel = document.createElement('button'); cancel.textContent = 'Cancel';
+  cancel.setAttribute('style', 'background:#f1f5f9;border:0;border-radius:999px;padding:9px 18px;font-size:14px');
+  cancel.onclick = function () { wrap.remove(); };
+  var ok = document.createElement('button'); ok.textContent = okLabel || 'OK';
+  ok.setAttribute('style', 'background:#2563eb;color:#fff;border:0;border-radius:999px;padding:9px 22px;font-size:14px;font-weight:600');
+  ok.onclick = function () { var v = input ? input.value : true; wrap.remove(); onOk(v); };
+  row.appendChild(cancel); row.appendChild(ok); sheet.appendChild(row);
+  wrap.appendChild(sheet); document.body.appendChild(wrap);
+  if (input) { input.focus(); input.select(); }
+}
 window.__cxr_profileSelect = function (v) { __profiles.active = parseInt(v, 10) || 0; saveProfiles(__profiles); mark('t_profile_select', {}); window.__cxr_register(); };
-window.__cxr_profileAdd = function () { var n = prompt('Profile name','Default'); if (n==null) return; n=String(n).trim(); if(!n){console.log('[CEIR] profile add rejected: blank name');return;} __profiles.list.push({ id:newProfileId(), name: n, data: {} }); __profiles.active = __profiles.list.length - 1; saveProfiles(__profiles); window.__cxr_register(); };
-window.__cxr_profileRename = function () { var pr = activeProfile(); var n = prompt('Rename profile', pr.name); if (n==null) return; n=String(n).trim(); if(!n){console.log('[CEIR] profile rename rejected: blank name');return;} pr.name = n; saveProfiles(__profiles); window.__cxr_register(); };
-window.__cxr_profileDel = function () { if (__profiles.list.length <= 1) { console.log('[CEIR] profile delete-last rejected'); return; } if (!confirm('Delete profile "' + activeProfile().name + '"?')) return; __profiles.list.splice(__profiles.active, 1); __profiles.active = 0; saveProfiles(__profiles); window.__cxr_register(); };
+window.__cxr_profileAdd = function () { __cxr_profileDialog('Profile name','Default','OK',function(n){ n=String(n).trim(); if(!n){console.log('[CEIR] profile add rejected: blank name');return;} __profiles.list.push({ id:newProfileId(), name: n, data: {} }); __profiles.active = __profiles.list.length - 1; saveProfiles(__profiles); window.__cxr_register(); }); };
+window.__cxr_profileRename = function () { var pr = activeProfile(); __cxr_profileDialog('Profile name', pr.name,'OK',function(n){ n=String(n).trim(); if(!n){console.log('[CEIR] profile rename rejected: blank name');return;} pr.name = n; saveProfiles(__profiles); window.__cxr_register(); }); };
+window.__cxr_profileDel = function () { if (__profiles.list.length <= 1) { console.log('[CEIR] profile delete-last rejected'); return; } __cxr_profileDialog('Delete profile "' + activeProfile().name + '"?', null,'OK',function(){ __profiles.list.splice(__profiles.active, 1); __profiles.active = 0; saveProfiles(__profiles); window.__cxr_register(); }); };
 window.__cxr_profileExport = function () {
   var out={v:'106l',exportedAt:new Date().toISOString(),
     profiles:__profiles.list.map(function(pr){return{id:pr.id,name:pr.name,data:mapProfileData(pr.data||{},true)};}),

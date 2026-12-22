@@ -20,7 +20,7 @@
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:src="@mipmap/ic_launcher"
-                android:contentDescription="CEIR Checker Pro" />
+                android:contentDescription="CEIR Pro" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_weight="1"
@@ -30,7 +30,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="CEIR Checker Pro"
+                    android:text="CEIR Pro"
                     android:textSize="19sp"
                     android:textStyle="bold"
                     android:textColor="#0B1220" />
