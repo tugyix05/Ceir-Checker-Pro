@@ -181,20 +181,26 @@
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
                 android:background="@drawable/bg_log_filter_white" />
-            <Button
+            <TextView
                 android:id="@+id/logShowBtn"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true"
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
                 android:minWidth="0dp"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_log_copy_pill"
                 android:paddingHorizontal="10dp"
-                android:text="Hide"
+                android:text="Show"
                 android:textSize="12sp"
                 android:textColor="#E2E8F0"
                 android:stateListAnimator="@null" />
-            <Button
+            <TextView
                 android:id="@+id/logCopyBtn"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true"
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
                 android:minWidth="0dp"
@@ -205,8 +211,11 @@
                 android:textSize="12sp"
                 android:textColor="#E2E8F0"
                 android:stateListAnimator="@null" />
-            <Button
+            <TextView
                 android:id="@+id/logDownloadBtn"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true"
                 android:layout_width="wrap_content"
                 android:layout_height="30dp"
                 android:minWidth="0dp"
@@ -222,7 +231,8 @@
             android:id="@+id/logScroll"
             android:layout_width="match_parent"
             android:layout_height="100dp"
-            android:layout_marginTop="8dp">
+            android:layout_marginTop="8dp"
+            android:visibility="gone">
             <TextView
                 android:id="@+id/logText"
                 android:layout_width="match_parent"
