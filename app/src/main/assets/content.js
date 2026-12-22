@@ -1,7 +1,7 @@
 // ============================================================
 // CEIR Checker App — content.js (v106b-based, headless)
 // Turnstile per-action tokens → CEIR API → result HTML overlay
-// Bridge: Android.onResult / onError / onProgress / copyText / goBack / nativeApi
+// Bridge: Android.onResult / onError / onProgress / copyText / goBack / openIrdPortal
 // ============================================================
 (function () {
 'use strict';
@@ -9,6 +9,8 @@
   var origLog = console.log;
   console.log = function () {
     var msg = Array.prototype.join.call(arguments, ' ');
+    msg = msg.replace(/altchaData=[^&\s]+/g, 'altchaData=***').replace(/\b\d{15}\b/g, function (m) { return m.slice(0,2)+'**********'+m.slice(-3); });
+    try { var __lg = JSON.parse(localStorage.getItem('__CEIR_V102_LOGS__') || '[]'); __lg.push({t:Date.now(),lvl:'log',msg:msg}); if (__lg.length>300) __lg=__lg.slice(-300); localStorage.setItem('__CEIR_V102_LOGS__', JSON.stringify(__lg)); } catch (e) {}
     try { if (typeof Android !== 'undefined' && Android.onLog) Android.onLog(msg); } catch (e) {}
     return origLog.apply(console, arguments);
   };
@@ -31,20 +33,65 @@ function setChip(id, text, ok) {
   try { if (typeof Android !== 'undefined' && Android.onPanelState) Android.onPanelState(id, text, !!ok); } catch (e) {}
 }
 
+
+// ---- vc17 ext-exact helpers (70-item logic; phone layout freeze) ----
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
+function toEngDigits(x){var m={'၀':'0','၁':'1','၂':'2','၃':'3','၄':'4','၅':'5','၆':'6','၇':'7','၈':'8','၉':'9'};return String(x==null?'':x).replace(/[၀-၉]/g,function(c){return m[c];});}
+var TAX_STATES=[{name:'Kachin',mm:'ကချင်',code:'MMR001'},{name:'Kayah',mm:'ကယား',code:'MMR002'},{name:'Kayin',mm:'ကရင်',code:'MMR003'},{name:'Chin',mm:'ချင်း',code:'MMR004'},{name:'Sagaing',mm:'စစ်ကိုင်း',code:'MMR005'},{name:'Tanintharyi',mm:'တနင်္သာရီ',code:'MMR006'},{name:'Magway',mm:'မကွေး',code:'MMR009'},{name:'Mandalay',mm:'မန္တလေး',code:'MMR010'},{name:'Mon',mm:'မွန်',code:'MMR011'},{name:'Rakhine',mm:'ရခိုင်',code:'MMR012'},{name:'Yangon',mm:'ရန်ကုန်',code:'MMR013'},{name:'Ayeyarwady',mm:'ဧရာဝတီ',code:'MMR017'},{name:'Bago',mm:'ပဲခူး',code:'MMR111'},{name:'Shan',mm:'ရှမ်း',code:'MMR222'},{name:'Nay Pyi Taw',mm:'နေပြည်တော်',code:'MMR018'}];
+function taxDivisionFor(it){
+  if(!it)return '';
+  var c=String(it.code||it.regionCode||'');
+  if(/^MMR\d+$/.test(c)){for(var i=0;i<TAX_STATES.length;i++)if(TAX_STATES[i].code===c)return c;}
+  var en=String(it.nameEn||it.name||'').toLowerCase(), mm=String(it.nameMm||'');
+  for(var j=0;j<TAX_STATES.length;j++){var t=TAX_STATES[j];
+    if(en && (en.indexOf(t.name.toLowerCase())!==-1 || t.name.toLowerCase().indexOf(en)!==-1))return t.code;
+    if(mm && mm.indexOf(t.mm)!==-1)return t.code;}
+  return '';
+}
+function parseImeis(a,b){
+  var seen={},out=[];
+  [a,b].forEach(function(x){var ms=String(x||'').match(/\d{15}/g)||[];ms.forEach(function(m){if(!seen[m]&&out.length<2){seen[m]=1;out.push(m);}});});
+  return out;
+}
+function savePaystate(){try{if(__cxr_state&&__cxr_state.declarationHash)lsSet('__CEIR_V108_PAYSTATE__',JSON.stringify({declarationId:__cxr_state.declarationId,declarationHash:__cxr_state.declarationHash,amount:__cxr_state.amount,currency:__cxr_state.currency,applicant:__cxr_state.applicant,imeis:__cxr_state.imeis,mixed:!!__cxr_state.mixed,savedAt:Date.now()}));}catch(e){}}
+function loadPaystate(){try{var j=JSON.parse(lsGet('__CEIR_V108_PAYSTATE__')||'null');if(j&&j.declarationHash&&Date.now()-(j.savedAt||0)<24*3600*1000)return j;if(j)lsDel('__CEIR_V108_PAYSTATE__');}catch(e){}return null;}
+function clearanceWait(){
+  // ext clearance tab adapted to app WebView: READY cache 300s, poll cookie 500ms, timeout still continues
+  try{var t=parseInt(lsGet('__CEIR_CLEARANCE_READY__')||'0',10);if(t&&Date.now()-t<300000)return Promise.resolve(true);}catch(e){}
+  return new Promise(function(resolve){var t0=Date.now();
+    (function poll(){var ok=false;try{ok=!!(typeof Android!=='undefined'&&Android.cookiePresent&&Android.cookiePresent());}catch(e){}
+      if(ok){lsSet('__CEIR_CLEARANCE_READY__',String(Date.now()));resolve(true);return;}
+      if(Date.now()-t0>=10000){console.log('[CEIR] clearance wait timeout, continue');resolve(false);return;}
+      setTimeout(poll,500);})();});
+}
+function isChallengeHtml(t){return /just a moment|cf-chl|challenge-platform|attention required/i.test(String(t||''));}
+var __busy={};
+function busyBtn(btn,label){if(!btn)return function(){};var old=btn.textContent;btn.disabled=true;if(label)btn.textContent=label;
+  return function(){btn.disabled=false;btn.textContent=old;};}
+function inlineError(elId,msg,retryFn){
+  var el=document.getElementById(elId);if(!el)return false;
+  el.innerHTML='<div class="cxr-err">⚠️ '+esc(msg)+'</div>'
+    +(retryFn?'<button class="cxr-btn cxr-bp" onclick="'+retryFn+'">↻ ပြန်စမ်း (Retry)</button>':'');
+  try{el.scrollIntoView({behavior:'smooth'});}catch(e){}
+  return true;
+}
 var TS_ACTIONS = {
   'VerifyNonInteractive': 'verify-device',
   'IMEI/Verify': 'verify-imei',
   'personal-device-info': 'device-data',
   'same-device': 'same-device',
   'RegistrationRequest': 'register-request',
-  'phub/payment-check-result': 'payment-result',
   'phub/payment': 'payment-hub',
   'request/applicant': 'applicant',
   'imei-unpaid-request': 'check-unpaid',
   'backoffice/tax-region': 'tax-office-state-list',
   'backoffice/tax-office': 'tax-office-list',
     'Filters/document-type': 'document-type-list',
-  'declaration-file': 'update-evidence'
+  'declaration-file': 'update-evidence',
+  'RegistrationStatus': 'application',
+  'Filters/township': 'township-list'
 };
 function actionForEndpoint(path) {
   // longest key wins: 'VerifyNonInteractive' must beat 'IMEI/Verify' on the VNI path
@@ -79,15 +126,18 @@ function hookTurnstile() {
         window.turnstile.render = function (el, opts) {
           try {
             if (opts && opts.sitekey) {
-              var ha = String(opts.action || '_any');
-              HOOKED_KEYS[ha] = String(opts.sitekey);
+              var own=false;try{own=!!(el&&(el.getAttribute&&el.getAttribute('data-ext-widget')==='1'||(el.closest&&el.closest('#cxr-root'))));}catch(e2){}
+              if(!own){var ha = String(opts.action || '_any');
+              HOOKED_KEYS[ha] = String(opts.sitekey).replace(/^["']|["']$/g,'');
+              try{var ni=JSON.parse(lsGet('__CEIR_V107_SITEKEY_NI__')||'{}');ni[ha]=HOOKED_KEYS[ha];lsSet('__CEIR_V107_SITEKEY_NI__',JSON.stringify(ni));}catch(e3){}
+              console.log('[CEIR] sitekey hooked action='+ha);}
             }
           } catch (e) {}
           return origRender.call(window.turnstile, el, opts);
         };
       }
-      if (tries > 100) clearInterval(iv);
-    }, 300);
+      if (tries > 30) clearInterval(iv);
+    }, 1000);
   } catch (e) {}
 }
 function findSitekeySync() {
@@ -110,50 +160,30 @@ function findSitekeySync() {
   return null;
 }
 function findSitekeyAsync(action) {
-  // 1) live key captured from the site's own render for this exact action — always correct
   var hk = (action && HOOKED_KEYS[action]) || null;
-  if (hk) {
-    console.log('[CEIR] sitekey src=hooked:' + action + ' key=' + String(hk).slice(0, 12) + '...');
-    return Promise.resolve(hk);
-  }
-  // 2) verified per-action key (captured live 2026-09-30; device-data re-verified same day)
+  if (hk) { console.log('[CEIR] sitekey src=hooked:' + action); return Promise.resolve(hk); }
+  try { var ni = JSON.parse(lsGet('__CEIR_V107_SITEKEY_NI__') || '{}');
+    if (action && ni[action]) { console.log('[CEIR] sitekey src=ni-cache:' + action); return Promise.resolve(ni[action]); } } catch (e) {}
+  try { var ds = document.querySelector('[data-sitekey]');
+    if (ds && ds.getAttribute('data-sitekey')) { console.log('[CEIR] sitekey src=data-sitekey'); return Promise.resolve(ds.getAttribute('data-sitekey').replace(/^["']|["']$/g,'')); } } catch (e) {}
+  try { var v101 = JSON.parse(lsGet('__CEIR_V101_SITEKEY_NI__') || '{}');
+    if (action && v101[action]) { console.log('[CEIR] sitekey src=v101-cache:' + action); return Promise.resolve(v101[action]); } } catch (e) {}
   var hc = (action && SITEKEYS[action]) || DEFAULT_SITEKEY;
-  if (hc) {
-    console.log('[CEIR] sitekey src=hardcoded:' + (action || '?') + ' key=' + String(hc).slice(0, 12) + '...');
-    return Promise.resolve(hc);
-  }
-  // 3) last resort: page scan / chunk scan (single key, cannot be attributed per-action)
-  var k = findSitekeySync();
-  if (k) {
-    console.log('[CEIR] sitekey src=page-scan key=' + String(k).slice(0, 12) + '...');
-    return Promise.resolve(k);
-  }
-  // sitekey may live inside external Angular chunks: fetch same-origin scripts and scan
-  var urls = [];
-  try {
-    var scripts = document.querySelectorAll('script[src]');
-    for (var i = 0; i < scripts.length; i++) {
-      var src = scripts[i].src || '';
-      if (src.indexOf(location.origin) === 0 && urls.indexOf(src) === -1) urls.push(src);
-    }
-  } catch (e) {}
-  var chain = Promise.resolve(null);
-  urls.forEach(function (u) {
-    chain = chain.then(function (found) {
-      if (found) return found;
-      return fetch(u).then(function (r) { return r.text(); }).then(function (t) {
-        var m = t.match(/0x4AAAA[A-Za-z0-9_-]{10,}/);
-        return m ? m[0] : null;
-      }).catch(function () { return null; });
+  if (hc) { console.log('[CEIR] sitekey src=hardcoded:' + (action || '?')); return Promise.resolve(hc); }
+  // hunt: wait hooked 10s, iframe poll 30s, HTML regex, script regex
+  return waitHookedKey(action, 10000).then(function (got) {
+    if (got) return HOOKED_KEYS[action];
+    return new Promise(function (resolve) {
+      var t0 = Date.now();
+      var iv = setInterval(function () {
+        var fr = document.querySelectorAll('iframe[src*="challenges.cloudflare.com"]');
+        for (var i = 0; i < fr.length; i++) { var m = String(fr[i].src || '').match(/0x4AAAA[A-Za-z0-9_-]{10,}/); if (m) { clearInterval(iv); console.log('[CEIR] sitekey src=iframe-poll'); resolve(m[0]); return; } }
+        if (Date.now() - t0 > 30000) { clearInterval(iv);
+          var k = findSitekeySync();
+          console.log('[CEIR] sitekey src=' + (k ? 'html/script-regex' : 'NONE'));
+          resolve(k); }
+      }, 1000);
     });
-  });
-  return chain.then(function (found) {
-    if (found) {
-      console.log('[CEIR] sitekey src=chunk-fetch key=' + String(found).slice(0, 12) + '...');
-      return found;
-    }
-    console.log('[CEIR] sitekey src=NONE');
-    return null;
   });
 }
 function waitTurnstile(timeoutMs) {
@@ -194,7 +224,7 @@ function ensureTurnstile() {
   try { setLoadMsg('Turnstile loading...'); } catch (e) {}
   console.log('[CEIR] stage: turnstile-inject');
   return injectTurnstileApi().then(function () {
-    return waitTurnstile(25000);
+    return waitTurnstile(20000);
   }).then(function (ok) {
     console.log('[CEIR] stage: turnstile-ready=' + ok);
     return ok;
@@ -212,6 +242,8 @@ var tsPendingByKey = {};
 var tsExtendByKey = {};
 var tsHealRefresh = {};
 var tokenQueue = Promise.resolve();
+var __ensureInFlight = {};
+var __widgetFailAt = {};
 
 function wkey(action, slot) { return action + '#' + (slot || 0); }
 // Extension-port (2026-11-21, token-timeout fix): forget a wedged widget so
@@ -256,13 +288,22 @@ function waitHookedKey(action, ms) {
 }
 function ensureWidgetSlot(action, slot) {
   var k = wkey(action, slot);
+  if (__ensureInFlight[k]) return __ensureInFlight[k];
+  var p = ensureWidgetSlotInner(action, slot);
+  __ensureInFlight[k] = p;
+  p.then(function(ok){ delete __ensureInFlight[k]; if(!ok) __widgetFailAt[k]=Date.now(); }, function(){ delete __ensureInFlight[k]; __widgetFailAt[k]=Date.now(); });
+  return p;
+}
+function ensureWidgetSlotInner(action, slot) {
+  var k = wkey(action, slot);
   return new Promise(function (resolve) {
     if (tsWidgets[k] != null) { resolve(true); return; }
     // After a self-heal, give the site up to 5s to render a fresh hooked
     // key before falling back to findSitekeyAsync (hardcoded per-action).
-    var start = tsHealRefresh[k]
+    var cool = __widgetFailAt[k] && (Date.now() - __widgetFailAt[k] < 60000);
+    var start = (cool ? sleep(1000) : Promise.resolve()).then(function(){ return tsHealRefresh[k]
       ? waitHookedKey(action, 5000).then(function () { tsHealRefresh[k] = false; })
-      : Promise.resolve();
+      : Promise.resolve(); });
     start.then(function () { return findSitekeyAsync(action); }).then(function (key) {
       if (!key) { resolve(false); return; }
       // PANEL: one visible widget at a time, full size, inside the panel.
@@ -285,11 +326,11 @@ function ensureWidgetSlot(action, slot) {
             console.log('[CEIR] turnstile interaction needed action=' + action + ' slot=' + slot);
             mark('t_clearance_tap', { required: false, widget_id: k, note: 'turnstile-manual' });
             try { setLoadMsg('အပေါ်က checkbox ကို နှိပ်ပေးပါ'); progress('Turnstile နှိပ်ပေးပါ'); setChip('cxr-chip-ts', 'Turnstile နှိပ်ပေးပါ', false); } catch (e) {}
-            if (tsExtendByKey[k]) tsExtendByKey[k]();
+            try { var slotEl2=document.getElementById('cxr-ts-slot'); if(slotEl2) slotEl2.scrollIntoView({behavior:'smooth'}); } catch(e) {} if (tsExtendByKey[k]) tsExtendByKey[k]();
           },
-          'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); try { progress('Verifying IMEI(s)...'); } catch (e) {} },
-          'error-callback': function (code) { mark('t_token_err', { widget_id: k, code: String(code) }); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null); },
-          'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); }
+          'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); try { progress(action); setLoadMsg(action + '...'); } catch (e) {} },
+          'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); mark('t_token_err', { widget_id: k, code: String(code) }); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null, code); },
+          'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); try { var wid2 = tsWidgets[k]; if (wid2 != null) { window.turnstile.reset(wid2); setTimeout(function(){ try{window.turnstile.execute(wid2);}catch(e){} }, 300); } } catch (e) {} }
         });
         tsWidgets[k] = wid;
         mark('t_widget_ready', { widget_id: k, ready: true });
@@ -313,16 +354,18 @@ function tokenForSlot(action, slot) {
         mark('t_token_err', { widget_id: k, code: 'timeout' }); finish(null, new Error('token timeout (' + k + ')'));
       }, ms);
     }
-    armTimeout(25000);
+    armTimeout(20000);
     tsExtendByKey[k] = function () { armTimeout(120000); };
     // Extension-port: poll getResponse() — catches a token whose callback
     // never fired (the exact token-timeout symptom, 2026-11-21).
+    var baseline = '';
+    try { baseline = (window.turnstile.getResponse && window.turnstile.getResponse(wid)) || ''; } catch (e) {}
     var iv = setInterval(function () {
       if (done) return;
       try {
         var g = (window.turnstile && window.turnstile.getResponse)
           ? window.turnstile.getResponse(wid) : '';
-        if (g && g.length > 20) {
+        if (g && g.length > 20 && g !== baseline) {
           console.log('[CEIR] token-poll-hit action=' + action + ' slot=' + slot);
           finish(g);
         }
@@ -333,18 +376,15 @@ function tokenForSlot(action, slot) {
       tsPendingByKey[k] = null;
       if (err) reject(err); else resolve(t);
     }
-    tsPendingByKey[k] = function (t) {
-      if (t) finish(t); else finish(null, new Error('turnstile error'));
+    tsPendingByKey[k] = function (t, code) {
+      if (t) finish(t); else finish(null, new Error('turnstile error' + (code ? ' code=' + code : '')));
     };
+    try { window.turnstile.reset(wid); } catch (e) {}
     setTimeout(function () {
       if (done) return;
-      try { window.turnstile.reset(wid); } catch (e) {}
-      setTimeout(function () {
-        if (done) return;
-        mark('t_execute', { widget_id: k, attempt: 1 });
-        try { window.turnstile.execute(wid); } catch (e) { console.log('[CEIR] marker execute-error ' + ((e&&e.message)||e)); finish(null, e); }
-      }, 300);
-    }, 100);
+      mark('t_execute', { widget_id: k, attempt: 1 });
+      try { window.turnstile.execute(wid); } catch (e) { console.log('[CEIR] marker execute-error ' + ((e&&e.message)||e)); finish(null, e); }
+    }, 300);
   });
 }
 function freshTokenSlot(action, slot) {
@@ -363,21 +403,17 @@ function freshTokenQueued(action) {
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 // Phase 1: exponential backoff + jitter (attempt is 1-based): 800, 1600, 3200ms + 0..400ms
 function backoffMs(attempt) {
-  return Math.floor(800 * Math.pow(2, attempt - 1) + Math.random() * 400);
+  return Math.floor(Math.min(800 * Math.pow(2, attempt - 1), 16000) * (0.5 + Math.random()));
 }
 
-// CEIR API over the native OkHttp bridge (separate TLS stack from WebView,
-// browser-like headers, Chrome-like UA without "; wv").
-// The fresh single-use Turnstile token is still solved here per call and passed
-// as an argument — it is never logged. Returns the same shape apiCall expects.
-function nativeApiCall(method, path, token, body) {
+// CEIR API same-origin fetch inside WebView; fresh Turnstile token per call, never logged.
+function apiFetch(method, path, token, body) {
   // PANEL FIX: verify from INSIDE the WebView (same-origin fetch,
   // credentials included) so the cf_clearance cookie issued to this
   // WebView session is attached by the browser itself. The old native
-  // OkHttp replay got 403 "Just a moment" (field 2026-12-21).
   var cookiePresent = false;
   try { cookiePresent = !!(typeof Android !== 'undefined' && Android.cookiePresent && Android.cookiePresent()); } catch (e) {}
-  mark('t_verify_start', { sent_by: 'panel-webview', endpoint: path, ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
+  mark('t_verify_start', { sent_by: 'panel-webview', endpoint: String(path).split('?')[0], ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
   var sep = path.indexOf('?') !== -1 ? '&' : '?';
   var url = API_BASE + path + sep + 'altchaData=' + encodeURIComponent(token);
   return fetch(url, {
@@ -387,41 +423,38 @@ function nativeApiCall(method, path, token, body) {
     body: method === 'POST' ? JSON.stringify(body || []) : undefined
   }).then(function (r) {
     return r.text().then(function (text) {
-      mark(r.ok ? 't_verify_ok' : 't_verify_err', { sent_by: 'panel-webview', status: r.status, endpoint: path, ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
-      console.log('[CEIR] marker api-response path=' + path + ' status=' + r.status + ' cookie_present=' + cookiePresent);
+      mark(r.ok ? 't_verify_ok' : 't_verify_err', { sent_by: 'panel-webview', status: r.status, endpoint: String(path).split('?')[0], ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
+      console.log('[CEIR] marker api-response path=' + String(path).split('?')[0] + ' status=' + r.status + ' cookie_present=' + cookiePresent);
       return { status: r.status, ok: r.ok, statusText: '', text: text || '', path: path };
     });
   }).catch(function (e) {
-    mark('t_verify_err', { sent_by: 'panel-webview', status: 0, endpoint: path, ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
+    mark('t_verify_err', { sent_by: 'panel-webview', status: 0, endpoint: String(path).split('?')[0], ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
     return { status: 0, ok: false, statusText: 'fetch error', text: 'fetch failed: ' + ((e && e.message) || e), path: path };
   });
 }
 
+function mintTokenRetry(act, tries) {
+  tries = tries || 3;
+  function go(n) {
+    return freshTokenQueued(act).catch(function (te) {
+      if (n < tries) { if (n === 2) { try { healWidgetSlot(act, 0); } catch (e) {} }
+        return sleep(backoffMs(n)).then(function () { return go(n + 1); }); }
+      throw te;
+    });
+  }
+  return go(1);
+}
 function apiCall(method, path, body, preTokenP) {
   var act = actionForEndpoint(path);
   function attempt(n) {
-    // preTokenP: a token minted in parallel earlier (fix D). If it failed,
-    // fall back to a queued mint. Retries always mint fresh via the queue.
     var tokP = (n === 1 && preTokenP)
-      ? preTokenP.then(function (t) { return t ? t : freshTokenQueued(act); })
-      : freshTokenQueued(act);
+      ? preTokenP.then(function (t) { return t ? t : mintTokenRetry(act, 3); })
+      : mintTokenRetry(act, 3);
     return tokP.then(function (token) {
       if (!token) throw new Error('token empty (' + act + ')');
       console.log('[CEIR] token ok action=' + act + ' len=' + String(token).length);
-      return nativeApiCall(method, path, token, body);
-    }, function (te) {
-      // Extension-port: a token failure (timeout/empty/widget) is retried
-      // like a captcha failure — previously it killed the whole check.
-      // Heal (forget widget + drop hooked key) before the final attempt.
-      var msg = ((te && te.message) || te);
-      if (n < 3) {
-        console.log('[CEIR] stage: api-token-retry action=' + act + ' n=' + n + ' err=' + msg);
-        if (n === 2) { try { healWidgetSlot(act, 0); } catch (e) {} }
-        return sleep(backoffMs(n)).then(function () { return attempt(n + 1); });
-      }
-      throw new Error('token fail (' + act + '): ' + msg);
+      return apiFetch(method, path, token, body);
     }).then(function (res) {
-      // Phase 1: 3 attempts, exponential backoff + jitter
       if (/captcha failed/i.test(res.text) && n < 3) return sleep(backoffMs(n)).then(function () { return attempt(n + 1); });
       return res;
     });
@@ -441,21 +474,35 @@ function apiJSON(method, path, body, preTokenP) {
 // Fix E (2026-09-30): tac.json (13MB) is parsed ONCE natively in MainActivity
 // and served via the Android.tacLookup(imei) bridge — no more 13MB
 // evaluateJavascript injection on every check.
+var __tacFailLatch = {};
 function tacLookup(imei) {
+  var key = String(imei || '').replace(/\D/g, '').slice(0, 8);
+  if (!/^\d{8}$/.test(key)) return null;
+  if (__tacFailLatch[key]) return null;
   try {
     if (typeof Android !== 'undefined' && Android.tacLookup) {
-      var j = JSON.parse(Android.tacLookup(String(imei || '')));
-      if (j && (j.brand || j.model)) return { brand: j.brand || '', model: j.model || '' };
+      var j = JSON.parse(Android.tacLookup(key));
+      var brand = (j && (j.brand || j.name || j.manufacturer)) || '';
+      var model = (j && (j.model || j.device || j.name)) || '';
+      if (brand || model) return { brand: String(brand), model: String(model) };
+      __tacFailLatch[key] = 1;
     }
   } catch (e) {
+    __tacFailLatch[key] = 1;
     console.log('[CEIR] tacLookup bridge failed: ' + ((e && e.message) || e));
   }
   return null;
 }
+function tacForResult(r, info) {
+  var t = tacLookup((r && (r.tac || r.IMEI)) || '');
+  if (t) return { brand: t.brand, model: t.model, src: 'tac' };
+  info = info || {};
+  return { brand: info.gsmaBrandName || '', model: info.gsmaModelName || '', src: 'gsma' };
+}
 
 // ---------------- helpers ----------------
 function esc(s) {
-  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 function badge(txt, color) {
   return '<span class="cbadge cb-' + color + '">' + esc(txt) + '</span>';
@@ -474,18 +521,26 @@ function payBadge(ps) {
   var st = paidStateOf(ps);
   if (st === 'paid') return badge('✓ Paid', 'green');
   if (st === 'unpaid') return badge('✗ Unpaid', 'red');
-  return badge(String(ps || '?'), 'blue'); // unknown → show raw value, never mislabel
+  return badge(ps ? String(ps).toLowerCase() : '?', 'blue');
 }
 function blockBadge(bs) {
   var s = String(bs || '').toLowerCase();
   if (s.indexOf('unblock') !== -1 || s.indexOf('allow') !== -1) return badge('✓ Allowed', 'green');
-  return badge('✗ Blocked', 'red');
+  if (s.indexOf('block') !== -1) return badge('✗ Blocked', 'red');
+  return badge(bs ? s : '?', 'blue');
 }
 function isPaidResult(r) {
   // Paid-status ground truth is paymentState from single IMEI/Verify.
   // Paid devices return "ACCUMULATION" (verified 2026-09-30), not "PAID".
   // blockState UNBLOCKED alone must NOT classify as paid.
-  return paidStateOf(r.paymentState) === 'paid';
+  var st = paidStateOf(r.paymentState);
+  if (st !== 'unknown') return st === 'paid';
+  var bs = String(r.blockState || '').toLowerCase();
+  return bs.indexOf('unblock') !== -1 || bs.indexOf('allow') !== -1;
+}
+function paidCountOf(list) { return list.filter(isPaidResult).length; }
+function sortUnpaidFirst(list) {
+  return list.slice().sort(function (a, b) { return (isPaidResult(a) ? 1 : 0) - (isPaidResult(b) ? 1 : 0); });
 }
 // ---------------- Verify 403 diagnostics (instrumentation only; no behavior change) ----------------
 // path carries NO query string: the Turnstile token is single-use and must never be logged.
@@ -513,43 +568,40 @@ function buildVerifyDiag(r) {
 // v2 (2026-09-30, fix C): IMEIs verify IN PARALLEL — each gets its own widget
 // slot ('verify-imei#0', 'verify-imei#1') so token minting overlaps instead of
 // running strictly one-after-another.
-function verifyOne(imei, idx, attemptNo) {
-  return freshTokenSlot('verify-device', idx).then(function (token) {
-    if (!token) throw new Error('token empty (verify-device#' + idx + ')');
-    console.log('[CEIR] token ok action=verify-device slot=' + idx + ' len=' + String(token).length);
-    return nativeApiCall('POST', '/openapi/API/IMEI/VerifyNonInteractive', token, [String(imei)]);
+function verifyAll(imeis, attemptNo) {
+  attemptNo = attemptNo || 1;
+  return freshTokenSlot('verify-device', 0).then(function (token) {
+    if (!token) throw new Error('token empty (verify-device)');
+    console.log('[CEIR] token ok action=verify-device len=' + String(token).length);
+    return apiFetch('POST', '/openapi/API/IMEI/VerifyNonInteractive', token, imeis.map(String));
   }).then(function (r) {
-    // Phase 1: 3 attempts, exponential backoff + jitter
     if (/captcha failed/i.test(r.text) && attemptNo < 3) {
-      console.log('[CEIR] stage: verify-retry idx=' + idx + ' n=' + attemptNo);
-      return sleep(backoffMs(attemptNo)).then(function () { return verifyOne(imei, idx, attemptNo + 1); });
+      console.log('[CEIR] stage: verify-retry n=' + attemptNo);
+      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo + 1); });
     }
     if (!r.ok) {
-      var t = '';
-      try { t = String(r.text || '').slice(0, 100); } catch (e) {}
       var err = new Error(r.status === 403 ? 'API 403 — clearance/Turnstile စစ်ပါ' : 'API ' + r.status);
       try { err.diagText = buildVerifyDiag(r); } catch (e) {}
       throw err;
     }
-    var data = null;
-    try { data = JSON.parse(r.text); } catch (e) {}
+    var data = null; try { data = JSON.parse(r.text); } catch (e) {}
     var list = (data && data.IMEI_CHECK_LIST) || [];
     if (!list.length) throw new Error('IMEI မတွေ့ (empty list)');
-    console.log('[CEIR] stage: verify-ok idx=' + idx + ' paymentState=' + ((list[0] && list[0].paymentState) || '?'));
-    return list[0];
+    var out = imeis.map(function (im, i) {
+      var hit = null;
+      list.forEach(function (x) { if (String(x.IMEI || '') === String(im)) hit = x; });
+      return hit || list[i] || null;
+    });
+    if (out.indexOf(null) !== -1) throw new Error('IMEI မတွေ့ (missing result)');
+    console.log('[CEIR] stage: verify-ok n=' + out.length);
+    return out;
   }).catch(function (e) {
-    // Extension-port: token timeout/empty/widget errors are retried up to
-    // 3 attempts total — previously ONE timeout killed the whole check
-    // (field error 2026-11-21: token timeout (verify-imei#0)).
-    // Non-token errors (API !ok, empty list) are NOT retried here.
     var msg = (e && e.message) || '';
     var isTokenErr = /token timeout|token empty|widget|turnstile error|no widget|token fail/.test(msg);
-    // _tokenExhausted: an inner verifyOne already used up its 3 attempts —
-    // do NOT let an outer (captcha-retry) catch restart the count.
     if (isTokenErr && attemptNo < 3 && !e._tokenExhausted) {
-      console.log('[CEIR] stage: verify-token-retry idx=' + idx + ' n=' + attemptNo + ' err=' + msg);
-      if (attemptNo === 2) { try { healWidgetSlot('verify-device', idx); } catch (err) {} }
-      return sleep(backoffMs(attemptNo)).then(function () { return verifyOne(imei, idx, attemptNo + 1); });
+      console.log('[CEIR] stage: verify-token-retry n=' + attemptNo + ' err=' + msg);
+      if (attemptNo === 2) { try { healWidgetSlot('verify-device', 0); } catch (err) {} }
+      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo + 1); });
     }
     if (isTokenErr) { try { e._tokenExhausted = true; } catch (err) {} }
     throw e;
@@ -559,25 +611,7 @@ function verifyEachSingle(imeis) {
   progress('Verifying ' + imeis.length + ' IMEI(s)...');
   setLoadMsg('Verifying IMEI(s)...');
   console.log('[CEIR] stage: verify-start n=' + imeis.length);
-  // PANEL: sequential tokens — one visible widget, one IMEI at a time.
-  var jobs = [];
-  var chain = Promise.resolve();
-  imeis.forEach(function (imei, idx) {
-    chain = chain.then(function () {
-      return verifyOne(imei, 0, 1).then(function (one) {
-        jobs.push({ idx: idx, one: one });
-      }, function (e) {
-        var ne = new Error('IMEI ' + (idx + 1) + ': ' + ((e && e.message) || e));
-        try { if (e && e.diagText) ne.diagText = e.diagText; } catch (x) {}
-        throw ne;
-      });
-    });
-  });
-  return chain.then(function () { var pairs = jobs;
-    pairs.sort(function (a, b) { return a.idx - b.idx; });
-    console.log('[CEIR] stage: verify-done');
-    return pairs.map(function (p) { return p.one; });
-  });
+  return verifyAll(imeis, 1).then(function (list) { console.log('[CEIR] stage: verify-done'); return list; });
 }
 function progress(m) { try { Android.onProgress(m); } catch (e) {} }
 function shortImei(im) {
@@ -639,7 +673,7 @@ function ensureOverlay() {
   document.body.appendChild(root);
   try {
     new MutationObserver(function () {
-      if (!document.getElementById('cxr-root')) document.body.appendChild(root);
+      if (!document.getElementById('cxr-root')) { document.body.appendChild(root); console.log('[CEIR] overlay self-heal re-attached'); }
     }).observe(document.body, { childList: true });
   } catch (e) {}
   return root;
@@ -728,7 +762,7 @@ function statusHeadHtml(list) {
   var a = ((list[0] || {}).IMEI) || '';
   var b = ((list[1] || {}).IMEI) || '';
   return '<div class="cxr-chead"><h3>📊 Status</h3>'
-    + '<button class="cxr-copy" onclick="__cxr_copyBoth(this,\'' + esc(a) + '\',\'' + esc(b) + '\')">📋 Copy both</button></div>';
+    + (b ? '<button class="cxr-copy" onclick="__cxr_copyBoth(this,\'' + esc(a) + '\',\'' + esc(b) + '\')">📋 Copy both</button>' : '') + '</div>';
 }
 
 function renderPaid(list) {
@@ -736,7 +770,7 @@ function renderPaid(list) {
   var t = tacLookup(first.IMEI || '');
   var b = (t && t.brand) || '—';
   var m = (t && t.model) || '—';
-  var cols = list.map(function (r, i) { return statusColHtml(r, i, true); }).join('');
+  var cols = list.map(function (r, i) { return statusColHtml(r, i, false); }).join('');
   setHtml(headerHtml('check result')
     + '<div class="cxr-card cxr-paid"><div class="t">✅ Paid — Done</div>'
     + '<div style="font-size:15px"><span style="color:#64748B;font-size:13px;font-weight:600">Brand</span> '
@@ -753,16 +787,16 @@ function renderUnpaid(list, info, brand, model) {
   setHtml(headerHtml('check result')
     + deviceCardHtml(info, brand, model)
     + '<div class="cxr-card">' + statusHeadHtml(list) + '<div class="cxr-grid2">' + cols + '</div>'
-    + '<button class="cxr-btn cxr-bp" onclick="__cxr_register()">📝 Register ဆက်လုပ်မယ်</button></div>'
+    + '<button class="cxr-btn cxr-bp" onclick="__cxr_register(this)">📝 Register ဆက်လုပ်မယ်</button></div>'
     + buttonsHtml() + creditHtml());
 }
 
-function renderError(msg, diagText) {
+function renderError(msg, diagText, retryFn) {
   __cxr_lastDiag = diagText || '';
   var d = ''; // diagnostics stay in Log bar only, never on panel
   setHtml(headerHtml('error')
-    + '<div class="cxr-err">⚠️ ' + esc(msg) + '<div style="margin-top:8px;font-size:13px">WiFi/data စစ်ပါ။ မရရင် VPN ဖွင့်ပြီး ပြန်စမ်းပါ။</div></div>'
-    + '<button class="cxr-btn cxr-bp" onclick="__cxr_retry()">↻ ပြန်စမ်း (Retry)</button>'
+    + '<div class="cxr-err">⚠️ ' + esc(msg) + '</div>'
+    + '<button class="cxr-btn cxr-bp" onclick="' + (retryFn || '__cxr_retry()') + '">↻ ပြန်စမ်း (Retry)</button>'
     + d
     + buttonsHtml());
 }
@@ -782,10 +816,13 @@ window.receiveImeis = function (imei1, imei2) {
 };
 
 function doCheck(imei1, imei2) {
-  var imeis = [];
-  if (imei1) imeis.push(String(imei1));
-  if (imei2) imeis.push(String(imei2));
+  var imeis = parseImeis(imei1, imei2);
+  if (!imeis.length) {
+    try { var draft = JSON.parse(lsGet('__CEIR_V107_IMEI_DRAFT__') || '[]'); imeis = parseImeis(draft[0], draft[1]); } catch (e) {}
+  }
   if (!imeis.length) return Promise.reject(new Error('IMEI မရှိ'));
+  lsSet('__CEIR_V107_IMEI_DRAFT__', JSON.stringify(imeis));
+  lsDel('__CEIR_V108_PAYSTATE__'); lsDel('__CEIR_V108_RESUME_INTENT__');
 
   window.__cxr_imei_mask = imeis.map(function (x) { return x.slice(0, 2) + '••••••••••' + x.slice(-3); }).join('  ');
   showLoading('Checking IMEI...');
@@ -805,26 +842,26 @@ function doCheck(imei1, imei2) {
       return { resolved: resolved, deviceTokenP: deviceTokenP };
     });
   }).then(function (out) {
-    var allPaid = out.resolved.every(isPaidResult);
-    if (allPaid) {
-      return finishPaid(out.resolved);
-    }
-    return finishUnpaid(out.resolved, imeis, out.deviceTokenP);
+    var sorted = sortUnpaidFirst(out.resolved);
+    var pc = paidCountOf(sorted);
+    console.log('[CEIR] stage: paid-count=' + pc + '/' + sorted.length);
+    if (pc === sorted.length) return finishPaid(sorted);
+    return finishUnpaid(sorted, sorted.map(function(r){return r.IMEI||'';}).filter(Boolean), out.deviceTokenP);
   });
 }
 
 function finishPaid(list) {
   progress('Paid ✓');
-  // TAC brand/model must be saved too, otherwise History shows "Unknown Device"
-  // (renderPaid does its own tacLookup for display only).
   var first = (list && list[0]) || {};
-  var t = tacLookup(first.IMEI || '');
-  var brand = (t && t.brand) ? t.brand : '';
-  var model = (t && t.model) ? t.model : '';
-  var out = buildResultJson(list, {}, brand, model);
-  try { Android.onResult(JSON.stringify(out)); } catch (e) {}
-  renderPaid(list);
-  checkRunning = false;
+  return apiJSON('GET', '/openapi/API/Device/personal-device-info?imei=' + encodeURIComponent(first.IMEI || ''), null)
+    .then(function (r) { return r.json || {}; }, function () { return {}; })
+    .then(function (info) {
+      var t = tacForResult(first, info);
+      var out = buildResultJson(list, info, t.brand, t.model);
+      try { Android.onResult(JSON.stringify(out)); } catch (e) {}
+      renderPaid(list);
+      checkRunning = false;
+    });
 }
 
 function finishUnpaid(list, imeis, deviceTokenP) {
@@ -835,9 +872,8 @@ function finishUnpaid(list, imeis, deviceTokenP) {
     .then(function (r) {
       console.log('[CEIR] stage: device-info-done ok=' + r.ok);
       var info = r.json || {};
-      var t = tacLookup(imeis[0]);
-      var brand = (t && t.brand) ? t.brand : (info.gsmaBrandName || '');
-      var model = (t && t.model) ? t.model : (info.gsmaModelName || '');
+      var t = tacForResult(list[0], info);
+      var brand = t.brand, model = t.model;
       progress('Done ✓');
       var out = buildResultJson(list, info, brand, model);
       try { Android.onResult(JSON.stringify(out)); } catch (e) {}
@@ -888,10 +924,8 @@ function buildResultJson(list, info, brand, model) {
 //  lists: GET /backoffice/tax-region (action tax-office-state-list), /backoffice/tax-office?regionCode=
 //    (tax-office-list), /Filters/document-type (document-type-list); township static ext list, no API
 //  submitPayment/submitToPhub: POST /openapi/API/phub/payment?declarationHash=&altchaData=<payment-hub>
-//    body applicant object -> HTML with hidden EncryptedPayload (or already PAID)
-//  submitToIrd: POST form EncryptedPayload -> onlinepayment.ird.gov.mm/transaction/ird/v2.0/request
-//    -> HTML processId/irdReferenceId/amount/type/tin_number (native bridge Android.nativeIrd)
-//  checkPaymentResult: GET /openapi/API/phub/payment-check-result?declarationHash=&altchaData=<payment-result>
+//    body applicant object -> HTML with hidden EncryptedPayload
+//  IRD: Android.openIrdPortal posts EncryptedPayload form (payment options live on IRD page)
 // UNKNOWN: sitekeys for new actions (fallback hooked/default), taxOfficeDivision value,
 //  applicant id/requestId source, IRD final user payment page step.
 var __cxr_state = null;
@@ -907,8 +941,9 @@ function fillSelect(id, items, valKey, labelKeys) {
   var el = document.getElementById(id); if (!el) return;
   el.innerHTML = '<option value="">— ရွေးပါ —</option>' + items.map(function (it) {
     var lab = labelKeys.map(function (k) { return it[k]; }).filter(Boolean)[0] || ''; // display name only, codes hidden
-    // ext v115: tax office option value=officeCode, dataset.division=officeMainCode
-    var div = it.officeMainCode != null ? ' data-division="' + esc(it.officeMainCode) + '"' : '';
+    // ext: taxOfficeDivision = static MMR region code from Tax State; office value=officeCode
+    var dv = taxDivisionFor(it);
+    var div = dv ? ' data-division="' + esc(dv) + '"' : '';
     return '<option value="' + esc(it[valKey] != null ? it[valKey] : '') + '"' + div + '>' + esc(lab || it[valKey] || '') + '</option>';
   }).join('');
 }
@@ -943,8 +978,8 @@ function initNidSelects(saved) {
   }
   var ct = document.getElementById('f-nidCitizenship');
   if (ct) {
-    ct.innerHTML = NID_CITIZENSHIP.map(function (c) { return '<option value="' + esc(c.display) + '" data-code="' + c.code + '">' + esc(c.display) + '</option>'; }).join('');
-    if (saved.nidCitizenship) ct.value = saved.nidCitizenship;
+    ct.innerHTML = NID_CITIZENSHIP.map(function (c) { return '<option value="' + c.code + '" data-code="' + c.code + '" data-display="' + esc(c.display) + '">' + esc(c.display) + '</option>'; }).join('');
+    if (saved.nidCitizenship) { var cv = saved.nidCitizenship; var hit = NID_CITIZENSHIP.filter(function(c){return c.display===cv||c.code===cv;})[0]; ct.value = hit ? hit.code : cv; }
   }
   var day = document.getElementById('f-birthDay');
   if (day) { day.innerHTML = Array.from({length:31},function(_,i){return '<option value="'+(i+1)+'">'+(i+1)+'</option>';}).join(''); if (saved.birthDay) day.value = saved.birthDay; }
@@ -953,13 +988,41 @@ function initNidSelects(saved) {
     mon.innerHTML = names.map(function(n,i){return '<option value="'+(i+1)+'">'+n+'</option>';}).join(''); if (saved.birthMonth) mon.value = saved.birthMonth; }
 }
 
-// ---- Profile store (localStorage, multiple profiles; values never logged) ----
-var PROFILE_KEY = 'cxr_profiles_v1';
-function loadProfiles() {
-  try { var j = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}'); if (j && j.list) return j; } catch (e) {}
-  return { list: [{ name: 'Phone', data: {} }], active: 0 };
+// ---- Profile store (ext keys __CEIR_V106_PROFILES__/__CEIR_V106_ACTIVE__, migration from cxr_profiles_v1) ----
+var PROFILE_KEY = '__CEIR_V106_PROFILES__';
+function newProfileId(){return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+var EXT_FIELD_MAP={nrcState:'nidState',nrcTownship:'nidTownship',nrcCitizenship:'nidCitizenship',nrcRegNo:'nidRegNo',bday:'birthday',taxState:'region'};
+function mapProfileData(d,toExt){
+  var out={}; d=d||{};
+  Object.keys(d).forEach(function(k){out[k]=d[k];});
+  Object.keys(EXT_FIELD_MAP).forEach(function(ek){
+    var ak=EXT_FIELD_MAP[ek];
+    if(toExt){ if(out[ak]!=null&&out[ek]==null)out[ek]=out[ak]; }
+    else if(out[ek]!=null&&out[ak]==null)out[ak]=out[ek];
+  });
+  return out;
 }
-function saveProfiles(p) { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (e) {} }
+function loadProfiles() {
+  try {
+    var raw=lsGet(PROFILE_KEY);
+    if(raw){var j=JSON.parse(raw);
+      var list=Array.isArray(j)?j:(j.profiles||j.list||[]);
+      if(list.length){list=list.map(function(pr){return{id:pr.id||newProfileId(),name:pr.name||'Default',data:mapProfileData(pr.data||{},false)};});
+        var aid=lsGet('__CEIR_V106_ACTIVE__')||lsGet('__CEIR_V106_PROFILES__ACTIVE__')||j.activeId;
+        var idx=0;list.forEach(function(pr,i){if(pr.id===aid)idx=i;});
+        return{list:list,active:idx};}}
+    var old=JSON.parse(lsGet('cxr_profiles_v1')||'null');
+    if(old&&old.list&&old.list.length){
+      var migrated={list:old.list.map(function(pr){return{id:pr.id||newProfileId(),name:pr.name||'Default',data:mapProfileData(pr.data||{},false)};}),active:old.active||0};
+      saveProfiles(migrated);return migrated;}
+  } catch (e) { console.log('[CEIR] profile load error: '+((e&&e.message)||e)); }
+  return { list: [{ id:newProfileId(), name: 'Default', data: {} }], active: 0 };
+}
+function saveProfiles(p) {
+  try { lsSet(PROFILE_KEY, JSON.stringify(p.list.map(function(pr){return{id:pr.id,name:pr.name,data:pr.data||{}};})));
+    var aid=(p.list[p.active]||p.list[0]||{}).id||'';
+    lsSet('__CEIR_V106_ACTIVE__',aid); lsSet('__CEIR_V106_PROFILES__ACTIVE__',aid); } catch (e) {}
+}
 var __profiles = loadProfiles();
 function activeProfile() { return __profiles.list[__profiles.active] || __profiles.list[0]; }
 function profileRowHtml() {
@@ -975,31 +1038,50 @@ function profileRowHtml() {
     + '</div>';
 }
 window.__cxr_profileSelect = function (v) { __profiles.active = parseInt(v, 10) || 0; saveProfiles(__profiles); mark('t_profile_select', {}); window.__cxr_register(); };
-window.__cxr_profileAdd = function () { var n = prompt('Profile name'); if (!n) return; __profiles.list.push({ name: n, data: {} }); __profiles.active = __profiles.list.length - 1; saveProfiles(__profiles); window.__cxr_register(); };
-window.__cxr_profileRename = function () { var pr = activeProfile(); var n = prompt('Rename profile', pr.name); if (!n) return; pr.name = n; saveProfiles(__profiles); window.__cxr_register(); };
-window.__cxr_profileDel = function () { if (__profiles.list.length <= 1) return; if (!confirm('Delete profile "' + activeProfile().name + '"?')) return; __profiles.list.splice(__profiles.active, 1); __profiles.active = 0; saveProfiles(__profiles); window.__cxr_register(); };
+window.__cxr_profileAdd = function () { var n = prompt('Profile name','Default'); if (n==null) return; n=String(n).trim(); if(!n){console.log('[CEIR] profile add rejected: blank name');return;} __profiles.list.push({ id:newProfileId(), name: n, data: {} }); __profiles.active = __profiles.list.length - 1; saveProfiles(__profiles); window.__cxr_register(); };
+window.__cxr_profileRename = function () { var pr = activeProfile(); var n = prompt('Rename profile', pr.name); if (n==null) return; n=String(n).trim(); if(!n){console.log('[CEIR] profile rename rejected: blank name');return;} pr.name = n; saveProfiles(__profiles); window.__cxr_register(); };
+window.__cxr_profileDel = function () { if (__profiles.list.length <= 1) { console.log('[CEIR] profile delete-last rejected'); return; } if (!confirm('Delete profile "' + activeProfile().name + '"?')) return; __profiles.list.splice(__profiles.active, 1); __profiles.active = 0; saveProfiles(__profiles); window.__cxr_register(); };
 window.__cxr_profileExport = function () {
-  var text = JSON.stringify(__profiles, null, 2);
-  try { Android.saveTextFile('ceir-profiles.json', text); } catch (e) {
+  var out={v:'106l',exportedAt:new Date().toISOString(),
+    profiles:__profiles.list.map(function(pr){return{id:pr.id,name:pr.name,data:mapProfileData(pr.data||{},true)};}),
+    activeId:(activeProfile()||{}).id||''};
+  var text = JSON.stringify(out, null, 2);
+  var d=new Date();var fname='ceir-profiles-'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'.json';
+  try { Android.saveTextFile(fname, text); } catch (e) {
     var blob = new Blob([text], { type: 'application/json' });
-    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ceir-profiles.json'; a.click();
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; a.click();
   }
   mark('t_profile_export', {});
 };
 window.__cxr_profileImport = function () { var f = document.getElementById('cxr-profile-file'); if (f) f.click(); };
 window.__cxr_profileImportFile = function (input) {
-  var file = input.files && input.files[0]; if (!file) return;
+  var file = input.files && input.files[0]; input.value='';
+  if (!file) return;
   file.text().then(function (t) {
     var j = JSON.parse(t);
-    if (j && Array.isArray(j.list) && j.list.length) { __profiles = j; __profiles.active = 0; saveProfiles(__profiles); mark('t_profile_import', {}); window.__cxr_register(); }
-  }).catch(function () {});
+    var incoming=Array.isArray(j)?j:(j.profiles||j.list||[]);
+    if(!incoming.length)throw new Error('no profiles in file');
+    var added=0,updated=0;
+    incoming.forEach(function(pr){
+      var id=pr.id||newProfileId();var data=mapProfileData(pr.data||{},false);
+      var hit=null;__profiles.list.forEach(function(x){if(x.id===id)hit=x;});
+      if(hit){hit.name=pr.name||hit.name;hit.data=data;updated++;}
+      else{__profiles.list.push({id:id,name:pr.name||'Default',data:data});added++;}
+    });
+    if(j.activeId)__profiles.list.forEach(function(pr,i){if(pr.id===j.activeId)__profiles.active=i;});
+    saveProfiles(__profiles);
+    console.log('[CEIR] profile import added='+added+' updated='+updated);
+    mark('t_profile_import', {}); window.__cxr_register();
+  }).catch(function (e) { console.log('[CEIR] profile import error: '+((e&&e.message)||e)); });
 };
 var PROFILE_FIELDS = ['fullName','nationalId','nidState','nidTownship','nidCitizenship','nidRegNo','birthDay','birthMonth','birthYear','birthday','phone','email','address','taxpayerType','region','taxOffice','taxOfficeDivision','township','docType'];
 function collectProfile() {
   var d = {};
-  PROFILE_FIELDS.forEach(function (k) { d[k] = formVal('f-' + k); });
-  var off = document.getElementById('f-taxOffice');
-  if (off && off.selectedIndex >= 0 && off.options[off.selectedIndex]) d.taxOfficeDivision = off.options[off.selectedIndex].dataset.division || d.taxOfficeDivision || '';
+  var cur=(activeProfile()||{}).data||{};
+  Object.keys(cur).forEach(function(k){d[k]=cur[k];});
+  PROFILE_FIELDS.forEach(function (k) { var el=document.getElementById('f-'+k); if(el)d[k]=String(el.value||''); });
+  var reg=document.getElementById('f-region');
+  if(reg&&reg.selectedIndex>=0&&reg.options[reg.selectedIndex])d.taxOfficeDivision=reg.options[reg.selectedIndex].dataset.division||d.taxOfficeDivision||'';
   return d;
 }
 function persistProfile() { var pr = activeProfile(); pr.data = collectProfile(); saveProfiles(__profiles); }
@@ -1028,7 +1110,7 @@ function compressImage(file, onProgress) {
   // Still >500KB: quality -=0.05 down to 0.3 floor. (Ext worker 25s timeout -> main thread fallback; app main thread, same numbers.)
   var targetKB = 500, minKB = 400;
   if (file.size <= targetKB * 1024) return Promise.resolve({ blob: file, name: file.name, compressed: false });
-  return createImageBitmap(file).then(function (bmp) {
+  var work = createImageBitmap(file).then(function (bmp) {
     var origW = bmp.width, origH = bmp.height;
     function render(w, h, quality) {
       var canvas = document.createElement('canvas');
@@ -1078,6 +1160,12 @@ function compressImage(file, onProgress) {
       return { blob: blob, name: (file.name || 'evidence').replace(/\.[^.]+$/, '') + '.jpg', compressed: true };
     });
   });
+  return Promise.race([work, sleep(25000).then(function(){ console.log('[CEIR] evidence compress timeout 25s, fallback original'); return { blob: file, name: file.name, compressed: false }; })]);
+}
+function evidenceCount(){return ['imeiScreenshot','nrcFront','nrcBack'].filter(function(k){return !!__evidence[k];}).length;}
+function updateEvidenceConfirm(){
+  var b=document.getElementById('cxr-confirm-btn');
+  if(b&&__cxr_state&&__cxr_state.evidencePhase)b.disabled=evidenceCount()<3;
 }
 window.__cxr_evidencePick = function (key, input) {
   var file = input.files && input.files[0]; if (!file) return;
@@ -1086,6 +1174,7 @@ window.__cxr_evidencePick = function (key, input) {
   mark('t_evidence_compress_start', { key: key, kb: Math.round(file.size / 1024) });
   compressImage(file, function (pct) { if (st) st.textContent = '⏳ compressing ' + Math.round(file.size / 1024) + 'KB… ' + pct + '%'; }).then(function (out) {
     __evidence[key] = out;
+    updateEvidenceConfirm();
     if (st) st.textContent = '✅ ' + out.name + ' (' + Math.round(out.blob.size / 1024) + 'KB' + (out.compressed ? ', compressed ' + Math.round(out.blob.size / 1024) + 'KB' : '') + ')';
     mark('t_evidence_compress_ok', { key: key, kb: Math.round(out.blob.size / 1024), compressed: !!out.compressed });
   }).catch(function (e) {
@@ -1101,38 +1190,47 @@ function evidenceFieldHtml(key, label) {
     + '<div id="ev-st-' + key + '" style="font-size:12px;color:#64748B;margin-top:6px">No file chosen</div></div>';
 }
 function uploadEvidences(hash) {
-  var keys = Object.keys(__evidence);
+  var ORDER = ['imeiScreenshot', 'nrcFront', 'nrcBack'];
+  var keys = ORDER.filter(function (k) { return !!__evidence[k]; });
   if (!keys.length || !hash) return Promise.resolve({ uploaded: 0 });
   var CANDIDATES = ['files', 'file', 'evidence', 'attachments', 'upload'];
-  var remembered = null;
-  try { remembered = localStorage.getItem('cxr_evidence_field'); } catch (e) {}
+  var remembered = lsGet('__CEIR_V106_EVIDENCE_FIELD__') || lsGet('cxr_evidence_field');
   if (remembered && CANDIDATES.indexOf(remembered) > 0) { CANDIDATES.splice(CANDIDATES.indexOf(remembered), 1); CANDIDATES.unshift(remembered); }
-  function attempt(i) {
+  function attempt(i, tries) {
     if (i >= CANDIDATES.length) return Promise.resolve({ uploaded: 0 });
+    tries = tries || 0;
     return freshTokenQueued('update-evidence').then(function (token) {
       var fd = new FormData();
       keys.forEach(function (k) { fd.append(CANDIDATES[i], __evidence[k].blob, __evidence[k].name); });
       mark('t_evidence_upload_start', { count: keys.length, field: CANDIDATES[i] });
-      return fetch(API_BASE + '/openapi/API/declaration-file?declarationHash=' + encodeURIComponent(hash) + '&altchaData=' + encodeURIComponent(token), {
-        method: 'POST', credentials: 'include', body: fd
-      }).then(function (r) {
-        mark(r.ok ? 't_evidence_upload_ok' : 't_evidence_upload_err', { status: r.status, count: keys.length, field: CANDIDATES[i] });
-        if (r.ok) { try { localStorage.setItem('cxr_evidence_field', CANDIDATES[i]); } catch (e) {} return { uploaded: keys.length, status: r.status, field: CANDIDATES[i] }; }
-        return attempt(i + 1);
-      }, function () { return attempt(i + 1); });
+      var url = API_BASE + '/openapi/API/declaration-file?declarationHash=' + encodeURIComponent(hash)
+        + '&fileTypes=IMEI&fileTypes=PROFILE&fileTypes=PROFILE&altchaData=' + encodeURIComponent(token);
+      return fetch(url, { method: 'POST', credentials: 'include', body: fd }).then(function (r) {
+        return r.text().then(function (text) {
+          mark(r.ok ? 't_evidence_upload_ok' : 't_evidence_upload_err', { status: r.status, count: keys.length, field: CANDIDATES[i] });
+          if (r.ok) { lsSet('__CEIR_V106_EVIDENCE_FIELD__', CANDIDATES[i]); return { uploaded: keys.length, status: r.status, field: CANDIDATES[i] }; }
+          if (isChallengeHtml(text)) { console.log('[CEIR] evidence upload cloudflare challenge, stop'); return { uploaded: 0, challenge: true, status: r.status }; }
+          if (/captcha failed/i.test(text) && tries < 1) { try { healWidgetSlot('update-evidence', 0); } catch (e) {} return attempt(i, tries + 1); }
+          if ((r.status === 400 || r.status === 415 || /field/i.test(text)) && tries < 1) return attempt(i, tries + 1);
+          if (r.status === 400 || r.status === 415 || /field/i.test(text)) return attempt(i + 1, 0);
+          if (tries < 1) return attempt(i, tries + 1);
+          return attempt(i + 1, 0);
+        });
+      }, function () { return tries < 1 ? attempt(i, tries + 1) : attempt(i + 1, 0); });
     });
   }
-  return attempt(0);
+  return clearanceWait().then(function () { return attempt(0, 0); });
 }
 
-window.__cxr_register = function () {
-  if (!__cxr_state) return;
+window.__cxr_register = function (btn) {
+  if (!__cxr_state || __busy.registerOpen) return;
+  __busy.registerOpen = true; setTimeout(function(){ __busy.registerOpen = false; }, 800);
   mark('t_register_open', {});
   var list = __cxr_state.list || [];
   var cols = list.map(function (r, i) { return statusColHtml(r, i, true); }).join('');
-  var states = list.map(function (r) { return paidStateOf(r.paymentState); });
-  var mixed = states.indexOf('paid') !== -1 && states.indexOf('unpaid') !== -1; // Paid/Unpaid
-  __cxr_state.mixed = mixed;
+  var pc = paidCountOf(list);
+  var mixed = pc > 0 && pc < list.length; // paid count: 0=unpaid, all=paid, else mixed
+  __cxr_state.mixed = mixed; __cxr_state.evidencePhase = false;
   setHtml(headerHtml('register')
     + profileRowHtml()
     + deviceCardHtml(__cxr_state.info || {}, (__cxr_state.brand || ''), (__cxr_state.model || ''))
@@ -1166,9 +1264,10 @@ window.__cxr_register = function () {
         + evidenceFieldHtml('imeiScreenshot', '*#06# screenshot')
         + evidenceFieldHtml('nrcFront', 'NRC - Front')
         + evidenceFieldHtml('nrcBack', 'NRC - Back')
-        + '</div>'
-        + '<button class="cxr-btn cxr-bp" onclick="__cxr_submitRegister()">Confirm &amp; Submit</button>'
-      : '<button class="cxr-btn cxr-bp" onclick="__cxr_submitRegister()">Register &amp; Calculate</button>')
+        + '<div style="font-size:12px;color:#64748B">Each file max 500KB (auto compress)</div>'
+        + '<div id="ev-err"></div></div>'
+        + '<button id="cxr-confirm-btn" class="cxr-btn cxr-bp" onclick="__cxr_submitRegister(this)">Confirm &amp; Submit</button>'
+      : '<button id="cxr-confirm-btn" class="cxr-btn cxr-bp" onclick="__cxr_submitRegister(this)">Register &amp; Calculate</button>')
     + buttonsHtml() + creditHtml());
   initNidSelects((activeProfile() || {}).data || {});
   applyProfile();
@@ -1176,22 +1275,37 @@ window.__cxr_register = function () {
   var root = document.getElementById('cxr-in');
   if (root) root.addEventListener('input', function () { persistProfile(); });
   var saved = (activeProfile() || {}).data || {};
+  function fillStaticRegions() {
+    fillSelect('f-region', TAX_STATES.map(function(t){return{code:t.code,nameEn:t.name,nameMm:t.mm};}), 'code', ['nameMm', 'nameEn', 'code']);
+  }
   apiJSON('GET', '/openapi/API/backoffice/tax-region', null).then(function (r) {
-    fillSelect('f-region', listOf(r.json), 'code', ['nameMm', 'nameEn', 'code']);
-    if (saved.region) { setVal('f-region', saved.region); loadRegionLists(saved.region, saved); }
-  }).catch(function () { fillSelect('f-region', [], 'code', []); });
+    var items = listOf(r.json);
+    if (!items.length) { console.log('[CEIR] tax-region empty, static list'); fillStaticRegions(); }
+    else fillSelect('f-region', items, 'code', ['nameMm', 'nameEn', 'code']);
+    if (saved.region) { setVal('f-region', saved.region); if (formVal('f-region')) loadRegionLists(saved.region, saved); }
+  }).catch(function (e) { console.log('[CEIR] tax-region load fail: ' + ((e&&e.message)||e)); fillStaticRegions();
+    if (saved.region) { setVal('f-region', saved.region); if (formVal('f-region')) loadRegionLists(saved.region, saved); } });
   var reg = document.getElementById('f-region');
-  reg.onchange = function () { if (reg.value) loadRegionLists(reg.value, {}); persistProfile(); };
-  var __taxOfficeCache = window.__cxr_taxOfficeCache || (window.__cxr_taxOfficeCache = {});
+  reg.onchange = function () {
+    var off = document.getElementById('f-taxOffice');
+    if (!reg.value) { if (off) off.innerHTML = '<option value="">— ရွေးပါ —</option>'; }
+    else loadRegionLists(reg.value, {});
+    persistProfile();
+  };
   function loadRegionLists(code, restore) {
     var off = document.getElementById('f-taxOffice');
-    if (__taxOfficeCache[code]) { fillSelect('f-taxOffice', __taxOfficeCache[code], 'officeCode', ['officeNameMm', 'officeNameEn', 'officeCode']); if (restore.taxOffice) setVal('f-taxOffice', restore.taxOffice); return; }
+    var cacheKey = '__CEIR_TAX_OFFICE_CACHE__' + code;
+    try { var c = JSON.parse(lsGet(cacheKey) || 'null');
+      if (c && c.items && Date.now() - (c.savedAt || 0) < 7 * 24 * 3600 * 1000) {
+        fillSelect('f-taxOffice', c.items, 'officeCode', ['officeNameMm', 'officeNameEn', 'officeCode']);
+        if (restore.taxOffice) setVal('f-taxOffice', restore.taxOffice); return; } } catch (e) {}
     if (off) off.innerHTML = '<option value="">Loading...</option>';
     apiJSON('GET', '/openapi/API/backoffice/tax-office?regionCode=' + encodeURIComponent(code), null).then(function (r) {
-      __taxOfficeCache[code] = listOf(r.json);
-      fillSelect('f-taxOffice', __taxOfficeCache[code], 'officeCode', ['officeNameMm', 'officeNameEn', 'officeCode']);
+      var items = listOf(r.json);
+      lsSet(cacheKey, JSON.stringify({ savedAt: Date.now(), items: items }));
+      fillSelect('f-taxOffice', items, 'officeCode', ['officeNameMm', 'officeNameEn', 'officeCode']);
       if (restore.taxOffice) setVal('f-taxOffice', restore.taxOffice);
-    }).catch(function () { if (off) off.innerHTML = '<option value="">-</option>'; });
+    }).catch(function (e) { console.log('[CEIR] tax-office load fail: ' + ((e&&e.message)||e)); if (off) off.innerHTML = '<option value="">-</option>'; });
   }
 };
 function formVal(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
@@ -1205,190 +1319,223 @@ function maskPersonal(s) {
     .replace(/("(?:fullName|nationalId|birthday|phone|email|address|imei|imeis|applicantName|applicantPhone|applicantEmail|applicantAddress|applicantNationalId|applicantBirthday)"\s*:\s*")[^"]*(")/gi, '$1***$2')
     .replace(/\b\d{10,}\b/g, '***');
 }
-window.__cxr_submitRegister = function () {
-  var nid = formVal('f-nationalId');
+window.__cxr_submitRegister = function (btn) {
+  if (__busy.register) return;
+  // mixed phase 2: evidences already registered -> Confirm upload
+  if (__cxr_state && __cxr_state.mixed && __cxr_state.evidencePhase) { window.__cxr_confirmUpload(btn); return; }
+  var nid = '';
   if (formVal('f-nidState') && formVal('f-nidRegNo')) {
-    nid = formVal('f-nidState') + '/' + formVal('f-nidTownship') + '(' + (formVal('f-nidCitizenship') || 'နိုင်') + ')' + formVal('f-nidRegNo');
+    var cit = formVal('f-nidCitizenship') || 'N';
+    var citHit = NID_CITIZENSHIP.filter(function(c){return c.display===cit||c.code===cit;})[0];
+    nid = toEngDigits(formVal('f-nidState')) + '/' + formVal('f-nidTownship') + '(' + (citHit ? citHit.code : cit) + ')' + toEngDigits(formVal('f-nidRegNo'));
     setVal('f-nationalId', nid);
   }
-  var bday = formVal('f-birthday');
+  var bday = '2002-01-01';
   if (formVal('f-birthYear') && formVal('f-birthMonth') && formVal('f-birthDay')) {
-    bday = formVal('f-birthYear') + '-' + ('0' + formVal('f-birthMonth')).slice(-2) + '-' + ('0' + formVal('f-birthDay')).slice(-2);
-    setVal('f-birthday', bday);
+    bday = toEngDigits(formVal('f-birthYear')) + '-' + ('0' + toEngDigits(formVal('f-birthMonth'))).slice(-2) + '-' + ('0' + toEngDigits(formVal('f-birthDay'))).slice(-2);
   }
-  var offEl = document.getElementById('f-taxOffice');
-  var offDiv = (offEl && offEl.selectedIndex >= 0 && offEl.options[offEl.selectedIndex])
-    ? (offEl.options[offEl.selectedIndex].dataset.division || '') : '';
+  setVal('f-birthday', bday);
+  var regEl = document.getElementById('f-region');
+  var division = '';
+  if (regEl && regEl.selectedIndex >= 0 && regEl.options[regEl.selectedIndex])
+    division = regEl.options[regEl.selectedIndex].dataset.division || '';
+  if (!division) division = taxDivisionFor({ code: formVal('f-region') });
   persistProfile();
+  // ext applicant order exact
   var applicant = {
     id: null, requestId: null,
-    taxpayerType: 'Individual',
-    isForeigner: false,
-    tin: null,
-    fullName: formVal('f-fullName'), nationalId: nid,
-    birthday: bday, phone: formVal('f-phone'),
-    email: formVal('f-email') || null, address: formVal('f-address'),
-    taxOfficeCode: formVal('f-taxOffice'), taxOfficeDivision: offDiv || null,
-    regionCode: null, townshipCode: null, uin: null
+    taxpayerType: 'Individual', isForeigner: false, tin: null,
+    nationalId: nid, fullName: formVal('f-fullName'), birthday: bday,
+    address: formVal('f-address'), email: '', phone: formVal('f-phone'),
+    regionCode: null, townshipCode: null, uin: null,
+    taxOfficeDivision: division || null, taxOfficeCode: formVal('f-taxOffice')
   };
-  var errEl = document.getElementById('f-err');
-  if (!applicant.fullName || !applicant.nationalId || !applicant.birthday || !applicant.phone || !applicant.address || !applicant.taxOfficeCode) {
-    if (errEl) errEl.innerHTML = '<div class="cxr-err">* ပါတဲ့ အကွက်တွေ အကုန် ဖြည့်ပါ</div>';
+  if (!applicant.fullName || !applicant.phone || !applicant.taxOfficeCode) {
+    inlineError('f-err', 'Full Name / Phone / Tax Office ဖြည့်ပါ', null);
     return;
   }
   __cxr_state.applicant = applicant;
+  if (!__cxr_state.mixed) __evidence = {};
+  __busy.register = true;
+  var restore = busyBtn(btn || document.getElementById('cxr-confirm-btn'), 'Register တင်နေ...');
   mark('t_register_submit', {});
-  showLoading('Register တင်နေ...');
-  var body = { imeisList: [{ imeis: __cxr_state.imeis }], applicant: applicant };
-  apiJSON('POST', '/openapi/API/IMEI/RegistrationRequest?source=' + ((__cxr_state && __cxr_state.mixed) ? 'ADDITIONAL_INDIVIDUAL' : 'LEGAL_INDIVIDUAL'), body).then(function (r) {
+  var errEl = document.getElementById('f-err'); if (errEl) errEl.innerHTML = '';
+  function doRegister() {
+    var body = { imeisList: [{ imeis: __cxr_state.imeis }], applicant: applicant };
+    return apiJSON('POST', '/openapi/API/IMEI/RegistrationRequest?source=' + (__cxr_state.mixed ? 'ADDITIONAL_INDIVIDUAL' : 'LEGAL_INDIVIDUAL'), body);
+  }
+  var pre = Promise.resolve();
+  if (__cxr_state.mixed) {
+    var unpaid = (__cxr_state.list || []).filter(function(r){return !isPaidResult(r);})[0];
+    var uimei = (unpaid && unpaid.IMEI) || __cxr_state.imeis[0];
+    pre = apiJSON('GET', '/openapi/API/IMEI/imei-unpaid-request?imei=' + encodeURIComponent(uimei), null)
+      .then(function(r){ if(!r.ok) console.log('[CEIR] check-unpaid warn status='+r.status+', continue'); },
+            function(e){ console.log('[CEIR] check-unpaid warn: '+((e&&e.message)||e)+', continue'); });
+  }
+  pre.then(doRegister).then(function (r) {
     var j = r.json || {};
     try { console.log('[CEIR] register-response status=' + r.status + ' body=' + maskPersonal(String(r.text || '').slice(0, 600))); } catch (e) {}
-    if (!r.ok || j.HasError) throw new Error(j.ErrorMessage || ('Register API ' + r.status));
-    var reg = j.Registry || {};
-    __cxr_state.declarationId = reg.DeclarationID || reg.declarationId || '';
-    __cxr_state.declarationHash = reg.DeclarationHash || reg.declarationHash || '';
+    var reg = j.Registry || j.registry || {};
+    var reason = j.Reason || j.reason || reg.Reason || '';
+    var did = reg.DeclarationID || reg.declarationId || j.DeclarationID || '';
+    if (!(reason === 'SUCCESSFUL_REGISTRATION' || did)) throw new Error(j.ErrorMessage || j.errorMessage || ('Register API ' + r.status));
+    __cxr_state.declarationId = did;
+    __cxr_state.declarationHash = reg.DeclarationHash || reg.declarationHash || j.DeclarationHash || '';
+    __cxr_state.amount = reg.amount != null ? reg.amount : '';
+    __cxr_state.currency = reg.Currency || reg.currency || 'MMK';
     mark('t_register_ok', { has_hash: !!__cxr_state.declarationHash });
-    setLoadMsg('Evidences upload နေ...');
-    return uploadEvidences(__cxr_state.declarationHash).then(function () { renderDeclaration(reg); }, function () { renderDeclaration(reg); });
+    if (__cxr_state.mixed) {
+      if (!__cxr_state.declarationHash) throw new Error('DeclarationHash မရှိ — mixed ဆက်မရဘူး');
+      __cxr_state.evidencePhase = true;
+      restore(); __busy.register = false;
+      var b = document.getElementById('cxr-confirm-btn');
+      if (b) { b.textContent = 'Confirm upload'; b.disabled = evidenceCount() < 3; }
+      window.__cxr_showEvidences();
+      return null;
+    }
+    // unpaid: applicant fetch right after register, patch id/requestId only, rest local
+    return apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(__cxr_state.declarationHash), null)
+      .then(function (ar) {
+        var a = (ar.json && (ar.json.applicant || ar.json)) || {};
+        if (a.id != null) applicant.id = a.id;
+        if (a.requestId != null) applicant.requestId = a.requestId;
+      }, function () {})
+      .then(function () { restore(); __busy.register = false; renderDeclaration(reg); });
   }).catch(function (e) {
+    restore(); __busy.register = false;
     mark('t_register_err', {});
-    renderError('Register မရဘူး: ' + ((e && e.message) || e));
+    if (!inlineError('f-err', 'Register မရဘူး: ' + ((e && e.message) || e), '__cxr_submitRegister()'))
+      renderError('Register မရဘူး: ' + ((e && e.message) || e), null, '__cxr_submitRegister()');
   });
 };
+window.__cxr_confirmUpload = function (btn) {
+  if (__busy.upload) return;
+  if (evidenceCount() < 3) { inlineError('ev-err', 'Evidences 3 files အကုန် လိုတယ်', null); return; }
+  __busy.upload = true;
+  var restore = busyBtn(btn || document.getElementById('cxr-confirm-btn'), 'Upload နေ...');
+  uploadEvidences(__cxr_state.declarationHash).then(function (res) {
+    if (!res || !res.uploaded) throw new Error('Evidences upload မရဘူး');
+    return apiJSON('GET', '/openapi/API/IMEI/RegistrationStatus?declarationHash=' + encodeURIComponent(__cxr_state.declarationHash), null)
+      .then(function(r){ console.log('[CEIR] registration-status status=' + r.status); }, function(e){ console.log('[CEIR] registration-status warn: '+((e&&e.message)||e)); });
+  }).then(function () {
+    restore(); __busy.upload = false;
+    renderDone();
+  }).catch(function (e) {
+    restore(); __busy.upload = false;
+    if (!inlineError('ev-err', 'Upload မရဘူး: ' + ((e && e.message) || e), '__cxr_confirmUpload()'))
+      renderError('Upload မရဘူး: ' + ((e && e.message) || e), null, '__cxr_confirmUpload()');
+  });
+};
+function renderDone() {
+  setHtml(headerHtml('done')
+    + '<div class="cxr-card cxr-paid"><div class="t">✅ Application completed</div>'
+    + '<div style="font-size:14px;margin:8px 0">Approval ရရင် SMS ပို့မယ်။ ဒီနေရာမှာ ရပ်ပြီ။</div>'
+    + '<div style="display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap"><span style="font-size:15px;color:#475569">' + esc(__cxr_state.declarationId || '') + '</span>'
+    + '<button class="cxr-copy" onclick="__cxr_copyDecl(this)">📋 Copy</button></div></div>'
+    + buttonsHtml() + creditHtml());
+  try { window.scrollTo(0, 0); } catch (e) {}
+  mark('t_done', {});
+}
 function kvHtml(k, v) {
   return '<div class="cxr-kv"><span class="k">' + esc(k) + '</span><span class="v">' + esc(v == null || v === '' ? '—' : v) + '</span></div>';
 }
 function renderDeclaration(reg) {
-  var did = reg.DeclarationID || reg.declarationId || '';
-  var amt = reg.amount || reg.basePriceSum || '';
-  __cxr_state.declarationId = did; __cxr_state.amount = amt;
+  reg = reg || {};
+  var did = reg.DeclarationID || reg.declarationId || __cxr_state.declarationId || '';
+  var amt = reg.amount != null ? reg.amount : (__cxr_state.amount != null ? __cxr_state.amount : '');
+  var cur = reg.Currency || reg.currency || __cxr_state.currency || 'MMK';
+  __cxr_state.declarationId = did; __cxr_state.amount = amt; __cxr_state.currency = cur;
+  savePaystate();
+  lsSet('__CEIR_V108_RESUME_INTENT__', JSON.stringify({ step: 'pay', at: Date.now() }));
   setHtml(headerHtml('declaration')
     + '<div class="cxr-card" style="background:#E8FAEE;border:2px solid #A7F3D0">'
-    + '<h3>\uD83D\uDCB3 Declaration / Pay</h3>'
+    + '<h3>💳 Declaration / Pay</h3>'
     + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:17px;color:#475569">' + esc(did) + '</span>'
-    + '<button class="cxr-copy" style="background:#fff;border:2px solid #A7F3D0;color:#16A34A;padding:8px 18px;border-radius:12px" onclick="__cxr_copyDecl(this)">\uD83D\uDCCB Copy</button></div>'
-    + '<div style="font-size:40px;font-weight:800;color:#16A34A;margin:14px 0">' + esc(amt) + ' MMK</div>'
+    + '<button class="cxr-copy" style="background:#fff;border:2px solid #A7F3D0;color:#16A34A;padding:8px 18px;border-radius:12px" onclick="__cxr_copyDecl(this)">📋 Copy</button></div>'
+    + '<div style="font-size:40px;font-weight:800;color:#16A34A;margin:14px 0">' + esc(amt) + ' ' + esc(cur) + '</div>'
     + '<div id="cxr-ts-slot"></div>'
-    + '<button class="cxr-btn" style="background:#16A34A;color:#fff;font-size:17px" onclick="__cxr_pay(\'ird\')">Pay ' + esc(amt) + ' MMK \u2192</button>'
-    + '<button class="cxr-btn" style="background:#FDECEC;border:2px solid #B3261E;color:#7F1D1D" onclick="__cxr_pay(\'kbzapp\')">KBZ Pay App</button>'
-    + '<button class="cxr-btn" style="background:#EFF6FF;border:2px solid #2456D6;color:#2456D6" onclick="__cxr_pay(\'kbzqr\')">KBZPay QR</button>'
+    + '<div id="pay-err"></div>'
+    + '<button id="cxr-pay-btn" class="cxr-btn" style="background:#16A34A;color:#fff;font-size:17px" onclick="__cxr_pay(this)">Pay ' + esc(amt) + ' ' + esc(cur) + ' →</button>'
     + '</div>' + buttonsHtml() + creditHtml());
 }
 window.__cxr_copyDecl = function (btn) {
   try { Android.copyText(__cxr_state.declarationId || ''); } catch (e) {}
-  btn.textContent = '\u2713 Copied';
-  setTimeout(function () { btn.textContent = '\uD83D\uDCCB Copy'; }, 1500);
+  btn.textContent = '✓ Copied';
+  setTimeout(function () { btn.textContent = '📋 Copy'; }, 1500);
 };
-window.__cxr_pay = function (method) { method = method || 'ird';
+window.__cxr_pay = function (btn) {
+  if (__busy.pay) return;
   var hash = __cxr_state && __cxr_state.declarationHash;
-  if (!hash) { renderError('Declaration hash မရှိ — Register ပြန်တင်ပါ'); return; }
+  if (!hash) { inlineError('pay-err', 'Declaration hash မရှိ — Register ပြန်တင်ပါ', null); return; }
+  __busy.pay = true;
+  var restore = busyBtn(btn || document.getElementById('cxr-pay-btn'), 'Payment ပြင်နေ...');
   mark('t_pay_start', {});
-  showLoading('Payment ပြင်နေ...');
-  // Step 12: applicant for payment; fall back to form applicant if API shape differs.
-  apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(hash), null)
-    .then(function (r) {
-      var a = (r.json && (r.json.applicant || r.json)) || null;
-      if (!a || !a.fullName) a = __cxr_state.applicant;
-      a = a || {};
-      return { id: a.id != null ? a.id : null, requestId: a.requestId != null ? a.requestId : null,
-        taxpayerType: a.taxpayerType || 'Individual', isForeigner: !!a.isForeigner, tin: a.tin != null ? a.tin : null,
-        nationalId: a.nationalId || null, fullName: a.fullName || null, birthday: a.birthday || null,
-        address: a.address || null, email: a.email || null, phone: a.phone || null,
-        regionCode: a.regionCode != null ? a.regionCode : null, townshipCode: a.townshipCode != null ? a.townshipCode : null,
-        uin: a.uin != null ? a.uin : null, taxOfficeDivision: a.taxOfficeDivision || null, taxOfficeCode: a.taxOfficeCode || null };
-    }, function () { return __cxr_state.applicant; })
-    .then(function (applicant) {
-      // Step 13: phub
-      return apiCall('POST', '/openapi/API/phub/payment?declarationHash=' + encodeURIComponent(hash), applicant);
-    })
-    .then(function (r) {
-      var text = r.text || '';
-      try { console.log('[CEIR] phub-response status=' + r.status + ' body=' + maskPersonal(text).slice(0, 600)); } catch (e) {}
-      if (/already PAID|already paid/i.test(text)) { renderPayResult('✅ Already PAID', ''); return null; }
-      var m = text.match(/name=["']?EncryptedPayload["']?\s+value=["']([^"']+)["']/i);
-      var payload = m ? m[1] : null;
-      if (payload) { var ta = document.createElement('textarea'); ta.innerHTML = payload; payload = ta.value; }
-      if (!payload) throw new Error('EncryptedPayload မတွေ့ (phub status ' + r.status + ')');
-      mark('t_pay_phub_ok', {});
-      if (method === 'ird') {
-        try { Android.openIrdPortal(payload); } catch (e) { throw new Error('IRD portal မရ'); }
-        mark('t_pay_ird_portal', {});
-        return null;
-      }
-      setLoadMsg('IRD ပို့နေ...');
-      // IRD submit via native bridge (cross-origin, smali submitToIrd shape)
-      var irdText = '';
-      try { irdText = Android.nativeIrd(payload); } catch (e) { throw new Error('IRD bridge မရ: ' + ((e && e.message) || e)); }
-      var j = null; try { j = JSON.parse(irdText); } catch (e) {}
-      var html = (j && j.text) || irdText || '';
-      var pid = (html.match(/processId\s*=\s*["']([^"']+)["']/i) || html.match(/"processId":"([^"]+)"/) || [])[1] || '';
-      var rid = (html.match(/irdReferenceId\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
-      var amt = (html.match(/"?amount"?\s*:\s*"?([0-9.]+)"?/i) || [])[1] || '';
-      var tin = (html.match(/"?tin_number"?\s*:\s*"?([^",}]+)"?/i) || [])[1] || '';
-      mark('t_pay_ird_ok', { has_process: !!pid, has_ref: !!rid });
-      var type = (html.match(/"?type"?\s*:\s*"?([^",}]+)"?/i) || [])[1] || '';
-      if (method === 'ird') {
-        renderPayResult('🧾 IRD ရပြီ', kvHtml('Process ID', pid) + kvHtml('IRD reference', rid) + kvHtml('Amount', amt) + kvHtml('TIN', tin));
-        return pollPayResult(0);
-      }
-      // KBZ exact dex flow: createKbzOrder -> redirectUrl -> getKbzToken -> kbzpay://
-      setLoadMsg('KBZ Pay order ပြင်နေ...');
-      var orderText = '';
-      try { orderText = Android.nativeKbzOrder(pid, rid, amt, tin, type); } catch (e) { throw new Error('KBZ order bridge မရ'); }
-      var oj = null; try { oj = JSON.parse(orderText); } catch (e) {}
-      var obody = null; try { obody = JSON.parse((oj && oj.text) || '{}'); } catch (e) {}
-      var redirectUrl = (obody && (obody.redirectUrl || (obody.data && obody.data.redirectUrl))) || '';
-      if (!redirectUrl) throw new Error('KBZ redirectUrl မတွေ့');
-      mark('t_kbz_order_ok', {});
-      var tokenText = '';
-      try { tokenText = Android.nativeKbzToken(redirectUrl); } catch (e) {}
-      var tj = null; try { tj = JSON.parse(tokenText); } catch (e) {}
-      var token = (tj && tj.token) || '';
-      mark('t_kbz_token', { has_token: !!token });
-      if (method === 'kbzapp') {
-        var deep = 'kbzpay://pay?' + (token ? 'token=' + encodeURIComponent(token) : '');
-        try { Android.openKbzPay(deep); } catch (e) {}
-        renderPayResult('KBZ Pay App ဖွင့်ပြီ', kvHtml('Amount', amt) + '<div style="font-size:13px;color:#64748B">KBZ Pay မှာ ငွေချေပြီး ဒီနေရာ ပြန်လာပါ</div>');
-      } else {
-        renderPayResult('KBZPay QR', kvHtml('Amount', amt)
-          + '<div style="border:2px dashed #2456D6;border-radius:14px;padding:18px;text-align:center;word-break:break-all;font-size:12px">'
-          + esc(token ? ('kbzpay://pay?token=' + token) : redirectUrl) + '</div>'
-          + '<div style="font-size:13px;color:#64748B;margin-top:8px">QR scan ချေရန် link — QR ပုံ တိတိကျကျ မပိတ်နိုင်သေး (UNKNOWN)</div>');
-      }
-      return pollPayResult(0);
-    })
-    .catch(function (e) {
-      mark('t_pay_err', {});
-      renderError('Pay မရဘူး: ' + ((e && e.message) || e));
-    });
+  var applicant = __cxr_state.applicant || {};
+  // local applicant as-is, ext order; tin/region/township/uin null, "" stays ""
+  var phubApplicant = {
+    id: applicant.id != null ? applicant.id : null,
+    requestId: applicant.requestId != null ? applicant.requestId : null,
+    taxpayerType: 'Individual', isForeigner: false, tin: null,
+    nationalId: applicant.nationalId != null ? applicant.nationalId : '',
+    fullName: applicant.fullName != null ? applicant.fullName : '',
+    birthday: applicant.birthday != null ? applicant.birthday : '',
+    address: applicant.address != null ? applicant.address : '',
+    email: applicant.email != null ? applicant.email : '',
+    phone: applicant.phone != null ? applicant.phone : '',
+    regionCode: null, townshipCode: null, uin: null,
+    taxOfficeDivision: applicant.taxOfficeDivision != null ? applicant.taxOfficeDivision : null,
+    taxOfficeCode: applicant.taxOfficeCode != null ? applicant.taxOfficeCode : ''
+  };
+  function phubOnce() {
+    return apiCall('POST', '/openapi/API/phub/payment?declarationHash=' + encodeURIComponent(hash), phubApplicant);
+  }
+  clearanceWait().then(phubOnce).then(function (r) {
+    if (isChallengeHtml(r.text)) {
+      console.log('[CEIR] phub challenge html, retry after 10000ms');
+      return sleep(10000).then(clearanceWait).then(phubOnce);
+    }
+    return r;
+  }).then(function (r) {
+    var text = r.text || '';
+    try { console.log('[CEIR] phub-response status=' + r.status + ' body=' + maskPersonal(text).slice(0, 600)); } catch (e) {}
+    var m = text.match(/name=["']?EncryptedPayload["']?\s+value=["']([^"']+)["']/i);
+    var payload = m ? m[1] : null;
+    if (payload) { var ta = document.createElement('textarea'); ta.innerHTML = payload; payload = ta.value; }
+    if (!payload) throw new Error('EncryptedPayload မတွေ့ (phub status ' + r.status + ')');
+    mark('t_pay_phub_ok', {});
+    lsDel('__CEIR_V108_PAYSTATE__'); lsDel('__CEIR_V108_RESUME_INTENT__');
+    try { Android.openIrdPortal(payload); } catch (e) { throw new Error('IRD portal မရ'); }
+    mark('t_pay_ird_portal', {});
+    restore(); __busy.pay = false;
+  }).catch(function (e) {
+    restore(); __busy.pay = false;
+    mark('t_pay_err', {});
+    if (!inlineError('pay-err', 'Pay မရဘူး: ' + ((e && e.message) || e), '__cxr_pay()'))
+      renderError('Pay မရဘူး: ' + ((e && e.message) || e), null, '__cxr_pay()');
+  });
 };
-function renderPayResult(title, extraHtml) {
-  setHtml(headerHtml('pay')
-    + '<div class="cxr-card"><h3>' + esc(title) + '</h3>' + (extraHtml || '')
-    + '<div id="cxr-pay-status"></div><div id="cxr-ts-slot"></div>'
-    + '<button class="cxr-btn cxr-bp" onclick="__cxr_checkPay()">Payment status စစ်မယ်</button>'
-    + '</div>' + buttonsHtml() + creditHtml());
-}
-window.__cxr_checkPay = function () { pollPayResult(0); };
-function pollPayResult(n) {
-  var hash = __cxr_state && __cxr_state.declarationHash;
-  if (!hash) return Promise.resolve();
-  return apiJSON('GET', '/openapi/API/phub/payment-check-result?declarationHash=' + encodeURIComponent(hash), null)
-    .then(function (r) {
-      var j = r.json || {};
-      var st = (j.RequestStatus && (j.RequestStatus.BusinessState || j.RequestStatus.Status)) || j.BusinessState || j.status || '';
-      var el = document.getElementById('cxr-pay-status');
-      if (el) el.innerHTML = kvHtml('Payment status', st || ('HTTP ' + r.status));
-      mark('t_pay_status', { status: String(st || r.status) });
-      if (!/paid|approved/i.test(String(st)) && n < 5) {
-        return sleep(10000).then(function () { return pollPayResult(n + 1); });
-      }
-    }).catch(function () {});
-}
 
 // ---------------- boot ----------------
+lsDel('__CEIR_V102_SITEKEY__'); lsDel('__CEIR_V102_SITEKEY_NI__');
 hookTurnstile();
 ensureOverlay();
 showLoading('Loading...');
+try { var __savedLogs = JSON.parse(lsGet('__CEIR_V102_LOGS__') || '[]');
+  console.log('[CEIR] boot ready, restored logs=' + __savedLogs.length); } catch (e) { console.log('[CEIR] boot ready'); }
+try { var __draft = JSON.parse(lsGet('__CEIR_V107_IMEI_DRAFT__') || '[]');
+  if (__draft.length) console.log('[CEIR] imei draft restored n=' + __draft.length); } catch (e) {}
+setTimeout(function () { ensureTurnstile(); }, 800);
+setTimeout(function () {
+  if (checkRunning) return;
+  var ps = loadPaystate();
+  if (!ps) return;
+  var intent = null; try { intent = JSON.parse(lsGet('__CEIR_V108_RESUME_INTENT__') || 'null'); } catch (e) {}
+  if (intent && Date.now() - (intent.at || 0) > 600000) lsDel('__CEIR_V108_RESUME_INTENT__');
+  __cxr_state = { list: [], info: {}, imeis: ps.imeis || [], applicant: ps.applicant || {},
+    declarationId: ps.declarationId, declarationHash: ps.declarationHash,
+    amount: ps.amount, currency: ps.currency, mixed: !!ps.mixed };
+  console.log('[CEIR] paystate resume declaration shown');
+  renderDeclaration({});
+}, 1200);
 
 })();
