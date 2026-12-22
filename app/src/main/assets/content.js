@@ -929,8 +929,8 @@ var NID_STATES = ['၁','၂','၃','၄','၅','၆','၇','၈','၉','၁၀'
 var NID_TOWNSHIPS = {"၁": ["ဗမန", "ဒဖယ", "ဟပန", "ကမန", "ကမတ", "ကပတ", "ခဘဒ", "ခလဖ", "ခဖန", "လဂန", "မကန", "မကတ", "မခဘ", "မလန", "မမန", "မညန", "မစန", "နမန", "ပနဒ", "ပတအ", "ပဝန", "ဖကန", "ဆဘန", "ဆဒန", "ဆလန", "ဆပဘ", "တနန", "ဝမန", "ရဗယ", "ရကန", "အဂယ", "ဆဘတ"], "၂": ["ဘလခ", "ဒမဆ", "လကန", "မစန", "ဖဆန", "ဖရဆ", "ရတန", "ရသန"], "၃": ["ဘအန", "ဘဂလ", "ဘကလ", "ဘသဆ", "ကဒန", "ကကရ", "ကမမ", "ကဆက", "လဘန", "လသန", "မဝတ", "ပကန", "ဖအန", "ဖပန", "စကလ", "သတက", "သတန", "ဝလမ", "ရရသ"], "၄": ["ဟခန", "ထတလ", "ကခန", "ကပလ", "မတန", "မတပ", "ပလဝ", "ဖလန", "ဆမန", "တတန", "တဇန", "ရခဒ", "ရဇန"], "၅": ["အတန", "အရတ", "ဗမန", "ဘတလ", "ဒဟန", "ဒပယ", "ဟမလ", "ဆမရ", "ထခန", "ထပခ", "ကဘလ", "ကလထ", "ကလန", "ကလတ", "ကလဝ", "ကမန", "ကနန", "ကသန", "ခဥန", "ခဥတ", "ခပန", "ခတန", "လဟန", "လရန", "မကန", "မလန", "မမန", "မမတ", "မပလ", "မသန", "မရန", "နယန", "ငဇန", "ပလဘ", "ပလန", "ပဆန", "ဖပန", "စကန", "ဆလက", "တမန", "တဆန", "ဝလန", "ဝသန", "ရဘန", "ယမပ", "ရဥန", "ရသက"], "၆": ["ဘပန", "ထဝန", "ကလအ", "ကစန", "ကသန", "ကရရ", "ခမက", "လလန", "မအန", "မအရ", "မမန", "မတန", "ငရက", "ပကမ", "ပလန", "ပလတ", "တနသ", "တသရ", "သရခ", "ရဖန"], "၇": ["အဖန", "အတန", "ဒဥန", "ထတပ", "ကကန", "ကပက", "ကတခ", "ကတတ", "ကဝန", "လပတ", "မဒန", "မလန", "မညန", "နတလ", "ညလပ", "ပခန", "ပခတ", "ပမန", "ပနက", "ပတလ", "ပတန", "ပတဆ", "ပတတ", "ဖမန", "တငန", "သကန", "သနပ", "သဆန", "သဝတ", "ဝမန", "ရကန", "ရတန", "ရတရ", "ဇကန"], "၈": ["အလန", "ဂဂန", "ထလန", "ကထန", "ကမန", "ခမန", "မဘန", "မထန", "မကန", "မလန", "မမန", "မတန", "မသန", "နမန", "ငဖန", "ပခက", "ပမန", "ပဖန", "စကန", "စလန", "ဆမန", "ဆပဝ", "ဆဖန", "စတရ", "တတက", "သရန", "ရမန", "ရနခ", "ရစက"], "၉": ["အမရ", "အမဇ", "ဥတသ", "ဒခသ", "ကမန", "ကပတ", "ကဆန", "ခအဇ", "ခမစ", "လဝန", "မဟမ", "မထလ", "မကန", "မခန", "မလန", "မမန", "မနမ", "မနတ", "မတရ", "မသန", "မရမ", "မရတ", "နထက", "ငသရ", "ငဇန", "ညဥန", "ပဘန", "ပဗသ", "ပကခ", "ပမန", "ပဥလ", "ပသက", "စကန", "စကတ", "တကန", "တကတ", "တတဥ", "တသန", "သပက", "သစန", "ဝတန", "ရကန", "ရမသ", "ဇဗသ", "ဇယသ"], "၁၀": ["ဘလန", "ကထန", "ကခမ", "ကမရ", "ခဆန", "ခဇန", "လမန", "မဒန", "မလမ", "ပမန", "သထန", "သဖရ", "ရမန"], "၁၁": ["အမန", "ဘသတ", "ဂမန", "ကဖန", "ကတလ", "ကတန", "မအန", "မအတ", "မဥန", "မပန", "မပတ", "ပတန", "ပဏတ", "ပနတ", "စတန", "တကန", "တပဝ", "သတန", "ရဗန", "ရသတ", "မတန", "ပဏက"], "၁၂": ["အလန", "အစန", "ဗဟန", "ဗတထ", "ဒဂမ", "ဒဂန", "ဒဂဆ", "ဒဂတ", "ဒဂရ", "ဒလန", "ဒပန", "ထတပ", "ကကက", "ကခက", "ကမန", "ကမတ", "ကမရ", "ကတန", "ကတတ", "ခရန", "လကန", "လမန", "လမတ", "လသန", "လသယ", "မဘန", "မဂဒ", "မဂတ", "မရက", "ဥကမ", "ဥကတ", "ပဘတ", "ပဇတ", "ဆကခ", "ဆကန", "စခန", "တကန", "တမန", "တတထ", "တတန", "သဃက", "သကတ", "သခန", "သလန", "ရကန", "ရပသ", "လယရ", "လယန"], "၁၃": ["အပန", "အတန", "အသယ", "ဟဟန", "ဟမန", "ဟပန", "ဟပတ", "ကဟန", "ကကန", "ကခန", "ကလဒ", "ကလထ", "ကလန", "ကလတ", "ကမန", "ကတလ", "ကတန", "ကတတ", "ကသန", "ခလန", "ခရဟ", "လကန", "လခန", "လခတ", "လလန", "လရန", "မဘန", "မဟရ", "မထန", "မထတ", "မကန", "မကတ", "မခန", "မခတ", "မလန", "မလတ", "မမထ", "မမန", "မမတ", "မနန", "မငန", "မပန", "မပတ", "မဖန", "မဖတ", "မယတ", "မဆန", "မစတ", "မဆတ", "မတန", "မတတ", "မယထ", "မယန", "မရန", "မရတ", "နဆန", "နခန", "နခတ", "နမတ", "နဖန", "နစန", "နတရ", "ညရန", "ပလန", "ပလတ", "ပပက", "ပဆန", "ပဆတ", "ပတယ", "ပဝန", "ဖခန", "ဆဆန", "တကန", "တခလ", "တလန", "တမည", "တတန", "တယန", "သနန", "သပန", "ရငန", "ရညန", "ရစန", "ပယန"], "၁၄": ["အဂပ", "အမန", "အမတ", "ဘကလ", "ဒဒရ", "ဓနဖ", "ဟကက", "ဟသတ", "ကကထ", "ကကန", "ကခန", "ကလန", "ကပန", "လမန", "လပတ", "မအန", "မအပ", "မမက", "မမန", "ငပတ", "ငဆန", "ငသခ", "ငရက", "ညတန", "ပစလ", "ပတန", "ပသအ", "ပသန", "ပသရ", "ဖပန", "သပန", "ဝခမ", "ရကန", "ရသယ", "ဇလန"]};
 var NID_CITIZENSHIP = [{display:'နိုင်',code:'N'},{display:'ဧည့်',code:'AC'},{display:'ပြု',code:'NC'},{display:'စ',code:'V'}];
 function nidSelectHtml(id, label) {
-  return '<div><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(label) + '</div>'
-    + '<select id="' + id + '" style="width:100%;height:46px;box-sizing:border-box;padding:0 4px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff"></select></div>';
+  return '<div><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px;white-space:nowrap;text-align:center">' + esc(label) + '</div>'
+    + '<select id="' + id + '" style="width:100%;height:46px;box-sizing:border-box;padding:0 2px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff;text-align:center;text-align-last:center"></select></div>';
 }
 function fillNidTownships(state, restore) {
   var el = document.getElementById('f-nidTownship'); if (!el) return;
@@ -1138,10 +1138,11 @@ window.__cxr_register = function () {
     + '<div class="cxr-card"><h3>📝 Register</h3>'
     + '<div id="cxr-ts-slot"></div></div>'
     + '<div class="cxr-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">4</span> National ID</h3>'
-    + '<div style="display:flex;gap:6px;align-items:flex-end"><div style="flex:0 0 64px">' + nidSelectHtml('f-nidState', 'State/Div.') + '</div>'
-    + '<div style="flex:0 0 86px">' + nidSelectHtml('f-nidTownship', 'Township') + '</div>'
-    + '<div style="flex:0 0 78px">' + nidSelectHtml('f-nidCitizenship', 'Citizenship') + '</div>'
-    + '<div style="flex:1;min-width:0">' + fieldHtml('f-nidRegNo', 'Register No') + '</div></div>'
+    + '<div style="display:flex;gap:6px;align-items:flex-end"><div style="flex:0 0 58px">' + nidSelectHtml('f-nidState', 'State/Div.') + '</div>'
+    + '<div style="flex:0 0 84px">' + nidSelectHtml('f-nidTownship', 'Township') + '</div>'
+    + '<div style="flex:0 0 68px">' + nidSelectHtml('f-nidCitizenship', 'Citizenship') + '</div>'
+    + '<div style="flex:1;min-width:104px"><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px;white-space:nowrap;text-align:center">Register No</div>'
+    + '<input id="f-nidRegNo" type="text" inputmode="numeric" style="width:100%;box-sizing:border-box;height:46px;padding:0 8px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;text-align:center"></div></div>'
     + '<input id="f-nationalId" type="hidden"></div>'
     + '<div class="cxr-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">5</span> Personal Info</h3>'
     + fieldHtml('f-fullName', 'Full Name *')
@@ -1191,6 +1192,11 @@ window.__cxr_showEvidences = function () {
   if (c) { c.style.display = ''; c.scrollIntoView({ behavior: 'smooth' }); }
   mark('t_evidences_show', {});
 };
+function maskPersonal(s) {
+  return String(s || '')
+    .replace(/("(?:fullName|nationalId|birthday|phone|email|address|imei|imeis|applicantName|applicantPhone|applicantEmail|applicantAddress|applicantNationalId|applicantBirthday)"\s*:\s*")[^"]*(")/gi, '$1***$2')
+    .replace(/\b\d{10,}\b/g, '***');
+}
 window.__cxr_submitRegister = function () {
   var nid = formVal('f-nationalId');
   if (formVal('f-nidState') && formVal('f-nidRegNo')) {
@@ -1228,6 +1234,7 @@ window.__cxr_submitRegister = function () {
   var body = { imeisList: [{ imeis: __cxr_state.imeis }], applicant: applicant };
   apiJSON('POST', '/openapi/API/IMEI/RegistrationRequest?source=', body).then(function (r) {
     var j = r.json || {};
+    try { console.log('[CEIR] register-response status=' + r.status + ' body=' + maskPersonal(String(r.text || '').slice(0, 600))); } catch (e) {}
     if (!r.ok || j.HasError) throw new Error(j.ErrorMessage || ('Register API ' + r.status));
     var reg = j.Registry || {};
     __cxr_state.declarationId = reg.DeclarationID || reg.declarationId || '';
