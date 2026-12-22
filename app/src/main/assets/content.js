@@ -57,14 +57,27 @@ function parseImeis(a,b){
 }
 function savePaystate(){try{if(__cxr_state&&__cxr_state.declarationHash)lsSet('__CEIR_V108_PAYSTATE__',JSON.stringify({declarationId:__cxr_state.declarationId,declarationHash:__cxr_state.declarationHash,amount:__cxr_state.amount,currency:__cxr_state.currency,applicant:__cxr_state.applicant,imeis:__cxr_state.imeis,mixed:!!__cxr_state.mixed,savedAt:Date.now()}));}catch(e){}}
 function loadPaystate(){try{var j=JSON.parse(lsGet('__CEIR_V108_PAYSTATE__')||'null');if(j&&j.declarationHash&&Date.now()-(j.savedAt||0)<24*3600*1000)return j;if(j)lsDel('__CEIR_V108_PAYSTATE__');}catch(e){}return null;}
-function clearanceWait(){
-  // ext clearance tab adapted to app WebView: READY cache 300s, poll cookie 500ms, timeout still continues
-  try{var t=parseInt(lsGet('__CEIR_CLEARANCE_READY__')||'0',10);if(t&&Date.now()-t<300000)return Promise.resolve(true);}catch(e){}
-  return new Promise(function(resolve){var t0=Date.now();
-    (function poll(){var ok=false;try{ok=!!(typeof Android!=='undefined'&&Android.cookiePresent&&Android.cookiePresent());}catch(e){}
-      if(ok){lsSet('__CEIR_CLEARANCE_READY__',String(Date.now()));resolve(true);return;}
-      if(Date.now()-t0>=10000){console.log('[CEIR] clearance wait timeout, continue');resolve(false);return;}
-      setTimeout(poll,500);})();});
+var __clearanceWarmupP = null;
+function clearanceWarmup(){
+  // dex-style: warm-up ONCE at session start only, never per action.
+  // Skip if cf_clearance cookie present or page title is not a challenge.
+  // Any failure/timeout still continues (never blocks, never rejects).
+  if (__clearanceWarmupP) return __clearanceWarmupP;
+  __clearanceWarmupP = new Promise(function(resolve){
+    try{
+      var hasCookie=false;
+      try{hasCookie=!!(typeof Android!=='undefined'&&Android.cookiePresent&&Android.cookiePresent());}catch(e){}
+      if(hasCookie){console.log('[CEIR] clearance warmup skip: cf_clearance present');resolve(true);return;}
+      var title=''; try{title=String(document.title||'');}catch(e){}
+      if(!/just a moment|attention required/i.test(title)){console.log('[CEIR] clearance warmup skip: title not challenge');resolve(true);return;}
+      var t0=Date.now();
+      (function poll(){var ok=false;try{ok=!!(typeof Android!=='undefined'&&Android.cookiePresent&&Android.cookiePresent());}catch(e){}
+        if(ok){console.log('[CEIR] clearance warmup ok');resolve(true);return;}
+        if(Date.now()-t0>=10000){console.log('[CEIR] clearance warmup timeout, continue');resolve(false);return;}
+        setTimeout(poll,500);})();
+    }catch(e){console.log('[CEIR] clearance warmup fail, continue');resolve(false);}
+  });
+  return __clearanceWarmupP;
 }
 function isChallengeHtml(t){return /just a moment|cf-chl|challenge-platform|attention required/i.test(String(t||''));}
 var __busy={};
@@ -446,7 +459,7 @@ function mintTokenRetry(act, tries) {
 }
 function apiCall(method, path, body, preTokenP) {
   var act = actionForEndpoint(path);
-  function attempt(n) {
+  function attempt(n, challengeRetried) {
     var tokP = (n === 1 && preTokenP)
       ? preTokenP.then(function (t) { return t ? t : mintTokenRetry(act, 3); })
       : mintTokenRetry(act, 3);
@@ -455,11 +468,15 @@ function apiCall(method, path, body, preTokenP) {
       console.log('[CEIR] token ok action=' + act + ' len=' + String(token).length);
       return apiFetch(method, path, token, body);
     }).then(function (res) {
-      if (/captcha failed/i.test(res.text) && n < 3) return sleep(backoffMs(n)).then(function () { return attempt(n + 1); });
+      if (/captcha failed/i.test(res.text) && n < 3) return sleep(backoffMs(n)).then(function () { return attempt(n + 1, challengeRetried); });
+      if ((isChallengeHtml(res.text) || res.status === 403) && !challengeRetried) {
+        console.log('[CEIR] challenge/403, fresh-token retry once status=' + res.status);
+        return sleep(backoffMs(n)).then(function () { return attempt(n + 1, true); });
+      }
       return res;
     });
   }
-  return attempt(1);
+  return attempt(1, false);
 }
 function apiJSON(method, path, body, preTokenP) {
   return apiCall(method, path, body, preTokenP).then(function (r) {
@@ -568,7 +585,7 @@ function buildVerifyDiag(r) {
 // v2 (2026-09-30, fix C): IMEIs verify IN PARALLEL — each gets its own widget
 // slot ('verify-imei#0', 'verify-imei#1') so token minting overlaps instead of
 // running strictly one-after-another.
-function verifyAll(imeis, attemptNo) {
+function verifyAll(imeis, attemptNo, challengeRetried) {
   attemptNo = attemptNo || 1;
   return freshTokenSlot('verify-device', 0).then(function (token) {
     if (!token) throw new Error('token empty (verify-device)');
@@ -577,7 +594,11 @@ function verifyAll(imeis, attemptNo) {
   }).then(function (r) {
     if (/captcha failed/i.test(r.text) && attemptNo < 3) {
       console.log('[CEIR] stage: verify-retry n=' + attemptNo);
-      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo + 1); });
+      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo + 1, challengeRetried); });
+    }
+    if ((isChallengeHtml(r.text) || r.status === 403) && !challengeRetried) {
+      console.log('[CEIR] verify challenge/403, fresh-token retry once status=' + r.status);
+      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo, true); });
     }
     if (!r.ok) {
       var err = new Error(r.status === 403 ? 'API 403 — clearance/Turnstile စစ်ပါ' : 'API ' + r.status);
@@ -601,7 +622,7 @@ function verifyAll(imeis, attemptNo) {
     if (isTokenErr && attemptNo < 3 && !e._tokenExhausted) {
       console.log('[CEIR] stage: verify-token-retry n=' + attemptNo + ' err=' + msg);
       if (attemptNo === 2) { try { healWidgetSlot('verify-device', 0); } catch (err) {} }
-      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo + 1); });
+      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo + 1, challengeRetried); });
     }
     if (isTokenErr) { try { e._tokenExhausted = true; } catch (err) {} }
     throw e;
@@ -787,7 +808,7 @@ function renderUnpaid(list, info, brand, model) {
   setHtml(headerHtml('check result')
     + deviceCardHtml(info, brand, model)
     + '<div class="cxr-card">' + statusHeadHtml(list) + '<div class="cxr-grid2">' + cols + '</div>'
-    + '<button class="cxr-btn cxr-bp" onclick="__cxr_register(this)">📝 Register ဆက်လုပ်မယ်</button></div>'
+    + '<button class="cxr-btn cxr-bp" onclick="__cxr_register(this)">Continue to Register</button></div>'
     + buttonsHtml() + creditHtml());
 }
 
@@ -830,7 +851,7 @@ function doCheck(imei1, imei2) {
   progress('Checking IMEI...');
   console.log('[CEIR] stage: check-start');
 
-  return ensureTurnstile().then(function (okTs) {
+  return clearanceWarmup().then(function () { return ensureTurnstile(); }).then(function (okTs) {
     if (!okTs) throw new Error('Turnstile မပွင့် (network စစ်ပါ)');
     hookTurnstile();
     // Fix D: pre-mint the device-data token NOW, in parallel with the Verifies,
@@ -1186,7 +1207,12 @@ function compressImage(file, onProgress) {
     if (onProgress) onProgress(100);
     return { blob: blob, name: (file.name || 'evidence').replace(/\.[^.]+$/, '') + '.jpg', compressed: true };
   });
-  return Promise.race([work, sleep(25000).then(function(){ console.log('[CEIR] evidence compress timeout 25s, fallback original'); return { blob: file, name: file.name, compressed: false }; })]);
+  var __compressTimer = null;
+  var __compressTimeout = new Promise(function (resolve) {
+    __compressTimer = setTimeout(function () { console.log('[CEIR] evidence compress timeout 25s, fallback original'); resolve({ blob: file, name: file.name, compressed: false }); }, 25000);
+  });
+  return Promise.race([work, __compressTimeout]).then(function (v) { clearTimeout(__compressTimer); return v; },
+    function (e) { clearTimeout(__compressTimer); throw e; });
 }
 function saveEvidenceToPhone(key, out) {
   if (!out || !out.compressed) return;
@@ -1204,6 +1230,34 @@ function evidenceCount(){return ['imeiScreenshot','nrcFront','nrcBack'].filter(f
 function updateEvidenceConfirm(){
   var b=document.getElementById('cxr-confirm-btn');
   if(b&&__cxr_state&&__cxr_state.evidencePhase)b.disabled=evidenceCount()<3;
+  if(evidenceCount()>=3) presolveEvidenceToken();
+}
+// update-evidence token pre-solve: mint as soon as 3 evidence images are
+// ready (evidence phase only, so it never fights the register token).
+// Widget renders in the visible cxr-ts-slot; if a checkbox is needed the
+// before-interactive callback scrolls it into view. 5min expiry: an old
+// pre-solved token is discarded and a fresh one minted at upload time.
+var __evTokenPre = null; // {promise, startedAt, solvedAt}
+function presolveEvidenceToken(){
+  try{
+    if(!__cxr_state||!__cxr_state.evidencePhase) return;
+    if(__evTokenPre && Date.now()-__evTokenPre.startedAt<300000) return;
+    var slot=document.getElementById('cxr-ts-slot'); if(slot) slot.style.display='';
+    var rec={startedAt:Date.now(),solvedAt:0,promise:null};
+    rec.promise=freshTokenQueued('update-evidence').then(function(t){rec.solvedAt=Date.now();console.log('[CEIR] evidence token pre-solved');return t;},
+      function(e){console.log('[CEIR] evidence token pre-solve fail, fresh at upload');if(__evTokenPre===rec)__evTokenPre=null;return null;});
+    __evTokenPre=rec;
+  }catch(e){}
+}
+function takeEvidenceToken(){
+  var rec=__evTokenPre; __evTokenPre=null;
+  if(!rec) return freshTokenQueued('update-evidence');
+  if(Date.now()-rec.startedAt>=300000){console.log('[CEIR] evidence token pre-solve expired 5min, discard + fresh');return freshTokenQueued('update-evidence');}
+  return rec.promise.then(function(t){
+    if(t && rec.solvedAt && Date.now()-rec.solvedAt<300000) return t;
+    if(t) console.log('[CEIR] evidence token pre-solve expired 5min, discard + fresh');
+    return freshTokenQueued('update-evidence');
+  });
 }
 window.__cxr_evidencePick = function (key, input) {
   var file = input.files && input.files[0]; if (!file) return;
@@ -1214,11 +1268,12 @@ window.__cxr_evidencePick = function (key, input) {
     __evidence[key] = out;
     saveEvidenceToPhone(key, out);
     updateEvidenceConfirm();
-    if (st) st.textContent = '✅ ' + out.name + ' (' + Math.round(out.blob.size / 1024) + 'KB' + (out.compressed ? ', compressed ' + Math.round(out.blob.size / 1024) + 'KB' : '') + ')';
+    if (st) st.textContent = '✅ ' + out.name + ' (' + Math.round(file.size / 1024) + 'KB → ' + Math.round(out.blob.size / 1024) + 'KB)';
     mark('t_evidence_compress_ok', { key: key, kb: Math.round(out.blob.size / 1024), compressed: !!out.compressed });
   }).catch(function (e) {
     __evidence[key] = { blob: file, name: file.name, compressed: false };
-    if (st) st.textContent = '⚠️ compress မရ — original ' + Math.round(file.size / 1024) + 'KB';
+    updateEvidenceConfirm();
+    if (st) st.textContent = '⚠️ compress မရ — original ' + Math.round(file.size / 1024) + 'KB → ' + Math.round(file.size / 1024) + 'KB';
     mark('t_evidence_compress_err', { key: key });
   });
 };
@@ -1235,10 +1290,10 @@ function uploadEvidences(hash) {
   var CANDIDATES = ['files', 'file', 'evidence', 'attachments', 'upload'];
   var remembered = lsGet('__CEIR_V106_EVIDENCE_FIELD__') || lsGet('cxr_evidence_field');
   if (remembered && CANDIDATES.indexOf(remembered) > 0) { CANDIDATES.splice(CANDIDATES.indexOf(remembered), 1); CANDIDATES.unshift(remembered); }
-  function attempt(i, tries) {
+  function attempt(i, tries, challengeRetried) {
     if (i >= CANDIDATES.length) return Promise.resolve({ uploaded: 0 });
     tries = tries || 0;
-    return freshTokenQueued('update-evidence').then(function (token) {
+    return ((i === 0 && !tries && !challengeRetried) ? takeEvidenceToken() : freshTokenQueued('update-evidence')).then(function (token) {
       var fd = new FormData();
       keys.forEach(function (k) { fd.append(CANDIDATES[i], __evidence[k].blob, __evidence[k].name); });
       mark('t_evidence_upload_start', { count: keys.length, field: CANDIDATES[i] });
@@ -1248,17 +1303,17 @@ function uploadEvidences(hash) {
         return r.text().then(function (text) {
           mark(r.ok ? 't_evidence_upload_ok' : 't_evidence_upload_err', { status: r.status, count: keys.length, field: CANDIDATES[i] });
           if (r.ok) { lsSet('__CEIR_V106_EVIDENCE_FIELD__', CANDIDATES[i]); return { uploaded: keys.length, status: r.status, field: CANDIDATES[i] }; }
-          if (isChallengeHtml(text)) { console.log('[CEIR] evidence upload cloudflare challenge, stop'); return { uploaded: 0, challenge: true, status: r.status }; }
-          if (/captcha failed/i.test(text) && tries < 1) { try { healWidgetSlot('update-evidence', 0); } catch (e) {} return attempt(i, tries + 1); }
-          if ((r.status === 400 || r.status === 415 || /field/i.test(text)) && tries < 1) return attempt(i, tries + 1);
-          if (r.status === 400 || r.status === 415 || /field/i.test(text)) return attempt(i + 1, 0);
-          if (tries < 1) return attempt(i, tries + 1);
-          return attempt(i + 1, 0);
+          if ((isChallengeHtml(text) || r.status === 403) && !challengeRetried) { console.log('[CEIR] evidence upload challenge/403, fresh-token retry once status=' + r.status); return sleep(backoffMs(1)).then(function () { return attempt(i, tries, true); }); }
+          if (/captcha failed/i.test(text) && tries < 1) { try { healWidgetSlot('update-evidence', 0); } catch (e) {} return attempt(i, tries + 1, challengeRetried); }
+          if ((r.status === 400 || r.status === 415 || /field/i.test(text)) && tries < 1) return attempt(i, tries + 1, challengeRetried);
+          if (r.status === 400 || r.status === 415 || /field/i.test(text)) return attempt(i + 1, 0, challengeRetried);
+          if (tries < 1) return attempt(i, tries + 1, challengeRetried);
+          return attempt(i + 1, 0, challengeRetried);
         });
-      }, function () { return tries < 1 ? attempt(i, tries + 1) : attempt(i + 1, 0); });
+      }, function () { return tries < 1 ? attempt(i, tries + 1, challengeRetried) : attempt(i + 1, 0, challengeRetried); });
     });
   }
-  return clearanceWait().then(function () { return attempt(0, 0); });
+  return attempt(0, 0, false);
 }
 
 window.__cxr_register = function (btn) {
@@ -1396,7 +1451,7 @@ window.__cxr_submitRegister = function (btn) {
   __cxr_state.applicant = applicant;
   if (!__cxr_state.mixed) __evidence = {};
   __busy.register = true;
-  var restore = busyBtn(btn || document.getElementById(__cxr_state.mixed ? 'cxr-evidences-btn' : 'cxr-confirm-btn'), 'Register တင်နေ...');
+  var restore = busyBtn(btn || document.getElementById(__cxr_state.mixed ? 'cxr-evidences-btn' : 'cxr-confirm-btn'), 'Registering...');
   mark('t_register_submit', {});
   var errEl = document.getElementById('f-err'); if (errEl) errEl.innerHTML = '';
   function doRegister() {
@@ -1453,14 +1508,17 @@ window.__cxr_confirmUpload = function (btn) {
   if (__busy.upload) return;
   if (evidenceCount() < 3) { inlineError('ev-err', 'Evidences 3 files အကုန် လိုတယ်', null); return; }
   __busy.upload = true;
-  var restore = busyBtn(btn || document.getElementById('cxr-confirm-btn'), 'Upload နေ...');
+  var restore = busyBtn(btn || document.getElementById('cxr-confirm-btn'), 'Uploading...');
   uploadEvidences(__cxr_state.declarationHash).then(function (res) {
     if (!res || !res.uploaded) throw new Error('Evidences upload မရဘူး');
-    return apiJSON('GET', '/openapi/API/IMEI/RegistrationStatus?declarationHash=' + encodeURIComponent(__cxr_state.declarationHash), null)
-      .then(function(r){ console.log('[CEIR] registration-status status=' + r.status); }, function(e){ console.log('[CEIR] registration-status warn: '+((e&&e.message)||e)); });
   }).then(function () {
     restore(); __busy.upload = false;
     renderDone();
+    // RegistrationStatus in background AFTER done screen shown; result unused.
+    try {
+      apiJSON('GET', '/openapi/API/IMEI/RegistrationStatus?DeclarationID=' + encodeURIComponent(__cxr_state.declarationId || ''), null)
+        .then(function(r){ console.log('[CEIR] registration-status status=' + r.status); }, function(e){ console.log('[CEIR] registration-status warn: '+((e&&e.message)||e)); });
+    } catch (e) {}
   }).catch(function (e) {
     restore(); __busy.upload = false;
     if (!inlineError('ev-err', 'Upload မရဘူး: ' + ((e && e.message) || e), '__cxr_confirmUpload()'))
@@ -1468,12 +1526,17 @@ window.__cxr_confirmUpload = function (btn) {
   });
 };
 function renderDone() {
+  var did = __cxr_state.declarationId || '';
   setHtml(headerHtml('done')
-    + '<div class="cxr-card cxr-paid"><div class="t">✅ Application completed</div>'
-    + '<div style="font-size:14px;margin:8px 0">Approval ရရင် SMS ပို့မယ်။ ဒီနေရာမှာ ရပ်ပြီ။</div>'
-    + '<div style="display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap"><span style="font-size:15px;color:#475569">' + esc(__cxr_state.declarationId || '') + '</span>'
-    + '<button class="cxr-copy" onclick="__cxr_copyDecl(this)">📋 Copy</button></div></div>'
-    + buttonsHtml() + creditHtml());
+    + '<div class="cxr-card"><div style="font-size:18px;font-weight:800;color:#111827;margin-bottom:10px">✅ Application completed</div>'
+    + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:15px;font-weight:800;color:#1e3a8a;font-family:monospace;letter-spacing:.5px">' + esc(did) + '</span>'
+    + '<button class="cxr-copy" onclick="__cxr_copyDecl(this)">📋 Copy</button></div>'
+    + '<div style="font-size:12px;color:#b91c1c;font-weight:700;margin-top:8px">Keep your Application ID: ' + esc(did) + '</div>'
+    + '<div style="font-size:14px;font-weight:700;color:#1e3a8a;margin-top:10px;line-height:1.7">Wait for your application to be approved by the responsible public officer. IMEIs will be register free of charge.</div>'
+    + '<div style="font-size:14px;margin-top:12px;line-height:1.8">မင်းရဲ့ ID ကို copy ကူးပြီး သိမ်းထားပါ<br>နောက်တစ်ခါ ID နဲ့ စစ်ရင် မြန်ပါတယ်<br>ဘယ်တော့ အောင်မြင်မလဲဆိုတာကတော့<br>CEIR က ဝန်ထမ်းတွေ အလုပ်လုပ်တဲ့တနေ့<br>လိုင်းပြန်ပွင့်ပါမယ်</div>'
+    + '<div id="cxr-ts-slot"></div>'
+    + '<button class="cxr-btn cxr-bp" onclick="__cxr_back()">Confirm</button></div>'
+    + creditHtml());
   try { window.scrollTo(0, 0); } catch (e) {}
   mark('t_done', {});
 }
@@ -1509,7 +1572,7 @@ window.__cxr_pay = function (btn) {
   var hash = __cxr_state && __cxr_state.declarationHash;
   if (!hash) { inlineError('pay-err', 'Declaration hash မရှိ — Register ပြန်တင်ပါ', null); return; }
   __busy.pay = true;
-  var restore = busyBtn(btn || document.getElementById('cxr-pay-btn'), 'Payment ပြင်နေ...');
+  var restore = busyBtn(btn || document.getElementById('cxr-pay-btn'), 'Processing payment...');
   mark('t_pay_start', {});
   var applicant = __cxr_state.applicant || {};
   // local applicant as-is, ext order; tin/region/township/uin null, "" stays ""
@@ -1530,13 +1593,7 @@ window.__cxr_pay = function (btn) {
   function phubOnce() {
     return apiCall('POST', '/openapi/API/phub/payment?declarationHash=' + encodeURIComponent(hash), phubApplicant);
   }
-  clearanceWait().then(phubOnce).then(function (r) {
-    if (isChallengeHtml(r.text)) {
-      console.log('[CEIR] phub challenge html, retry after 10000ms');
-      return sleep(10000).then(clearanceWait).then(phubOnce);
-    }
-    return r;
-  }).then(function (r) {
+  phubOnce().then(function (r) {
     var text = r.text || '';
     try { console.log('[CEIR] phub-response status=' + r.status + ' body=' + maskPersonal(text).slice(0, 600)); } catch (e) {}
     var m = text.match(/name=["']?EncryptedPayload["']?\s+value=["']([^"']+)["']/i);
@@ -1575,6 +1632,7 @@ try { var __savedLogs = JSON.parse(lsGet('__CEIR_V102_LOGS__') || '[]');
   console.log('[CEIR] boot ready, restored logs=' + __savedLogs.length); } catch (e) { console.log('[CEIR] boot ready'); }
 try { var __draft = JSON.parse(lsGet('__CEIR_V107_IMEI_DRAFT__') || '[]');
   if (__draft.length) console.log('[CEIR] imei draft restored n=' + __draft.length); } catch (e) {}
+clearanceWarmup();
 setTimeout(function () { ensureTurnstile(); }, 800);
 setTimeout(function () {
   if (checkRunning) return;
