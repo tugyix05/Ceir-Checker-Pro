@@ -16,15 +16,11 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical">
-            <TextView
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:gravity="center"
-                android:background="@drawable/bg_logo_tile"
-                android:text="C"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:textColor="#FFFFFF" />
+            <ImageView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@mipmap/ic_launcher"
+                android:contentDescription="CEIR Checker Pro" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_weight="1"
@@ -34,17 +30,16 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="CEIR Checker"
+                    android:text="CEIR Checker Pro"
                     android:textSize="19sp"
                     android:textStyle="bold"
                     android:textColor="#0B1220" />
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="PANEL ONLY · SECURE CHECK"
-                    android:textSize="11sp"
-                    android:letterSpacing="0.06"
-                    android:textColor="#64748B" />
+                    android:text="Developed by ဖီးနစ် (ထူးကြီး)"
+                    android:textSize="12sp"
+                    android:textColor="#B8860B" />
             </LinearLayout>
             <TextView
                 android:layout_width="wrap_content"
