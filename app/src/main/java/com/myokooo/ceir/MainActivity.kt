@@ -173,23 +173,24 @@ class MainActivity : AppCompatActivity() {
             logText = findViewById(R.id.logText)
             logText.setOnClickListener { copyToClipboard(allLogText()) }
             val logScroll = findViewById<ScrollView>(R.id.logScroll)
-            val logShowBtn = findViewById<Button>(R.id.logShowBtn)
+            val logShowBtn = findViewById<android.widget.TextView>(R.id.logShowBtn)
             logShowBtn.setOnClickListener {
                 val show = logScroll.visibility != View.VISIBLE
                 logScroll.visibility = if (show) View.VISIBLE else View.GONE
                 logShowBtn.text = if (show) "Hide" else "Show"
             }
-            findViewById<Button>(R.id.logCopyBtn).setOnClickListener {
+            findViewById<android.widget.TextView>(R.id.logCopyBtn).setOnClickListener {
                 copyToClipboard(allLogText())
                 Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show()
             }
-            findViewById<Button>(R.id.logDownloadBtn).setOnClickListener {
+            findViewById<android.widget.TextView>(R.id.logDownloadBtn).setOnClickListener {
                 pendingSaveText = allLogText()
                 saveTextLauncher.launch("ceir-log.txt")
             }
             val filter = findViewById<Spinner>(R.id.logFilter)
-            filter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            filter.adapter = ArrayAdapter(this, R.layout.log_filter_item,
                 listOf("All", "info", "ok", "warn", "err"))
+            (filter.adapter as ArrayAdapter<String>).setDropDownViewResource(R.layout.log_filter_item)
             filter.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, pos: Int, id: Long) {
                     logFilterLevel = listOf("All", "info", "ok", "warn", "err")[pos]
