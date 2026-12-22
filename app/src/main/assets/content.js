@@ -43,8 +43,7 @@ var TS_ACTIONS = {
   'imei-unpaid-request': 'check-unpaid',
   'backoffice/tax-region': 'tax-office-state-list',
   'backoffice/tax-office': 'tax-office-list',
-  'Filters/township': 'township-list',
-  'Filters/document-type': 'document-type-list',
+    'Filters/document-type': 'document-type-list',
   'declaration-file': 'update-evidence'
 };
 function actionForEndpoint(path) {
@@ -705,9 +704,7 @@ function buttonsHtml() {
     + '</div>';
 }
 
-function creditHtml() {
-  return '<div style="text-align:center;color:#B8860B;font-size:12px;margin:14px 0 4px">Developed by ဖီးနစ် (ထူးကြီး)</div>';
-}
+function creditHtml() { return ''; } // footer credit removed (phone 2026-12-22); header gold kept
 
 function deviceCardHtml(info, brand, model) {
   function row(k, v) {
@@ -716,7 +713,7 @@ function deviceCardHtml(info, brand, model) {
   return '<div class="cxr-card"><h3>📱 Device</h3>'
     + row('Manufacturer', info.gsmaManufacturer)
     + row('Brand', brand)
-    + row('Model', model)
+    + '<div class="cxr-kv"><span class="k">Model</span><span class="v" style="color:#B8860B;font-weight:800">' + esc(model || '—') + '</span></div>'
     + row('Allocation date', info.gsmaAllocationDate)
     + row('Operating system', info.gsmaOperatingSystem)
     + row('Device type', info.gsmaDeviceType)
@@ -894,7 +891,7 @@ function buildResultJson(list, info, brand, model) {
 //    fullName,nationalId,birthday,phone,email,address,taxOfficeCode,taxOfficeDivision,
 //    regionCode,townshipCode,uin}} -> {HasError,ErrorMessage,Registry:{DeclarationID,DeclarationHash,basePriceSum,...}}
 //  lists: GET /backoffice/tax-region (action tax-office-state-list), /backoffice/tax-office?regionCode=
-//    (tax-office-list), /Filters/township?regionCode= (township-list), /Filters/document-type (document-type-list)
+//    (tax-office-list), /Filters/document-type (document-type-list); township static ext list, no API
 //  submitPayment/submitToPhub: POST /openapi/API/phub/payment?declarationHash=&altchaData=<payment-hub>
 //    body applicant object -> HTML with hidden EncryptedPayload (or already PAID)
 //  submitToIrd: POST form EncryptedPayload -> onlinepayment.ird.gov.mm/transaction/ird/v2.0/request
@@ -914,7 +911,7 @@ function selectHtml(id, label) {
 function fillSelect(id, items, valKey, labelKeys) {
   var el = document.getElementById(id); if (!el) return;
   el.innerHTML = '<option value="">— ရွေးပါ —</option>' + items.map(function (it) {
-    var lab = labelKeys.map(function (k) { return it[k]; }).filter(Boolean).join(' ');
+    var lab = labelKeys.map(function (k) { return it[k]; }).filter(Boolean)[0] || ''; // display name only, codes hidden
     // ext v115: tax office option value=officeCode, dataset.division=officeMainCode
     var div = it.officeMainCode != null ? ' data-division="' + esc(it.officeMainCode) + '"' : '';
     return '<option value="' + esc(it[valKey] != null ? it[valKey] : '') + '"' + div + '>' + esc(lab || it[valKey] || '') + '</option>';
@@ -926,6 +923,41 @@ function listOf(j) {
   if (j && Array.isArray(j.result)) return j.result;
   return [];
 }
+
+// ---- National ID static data (ext v115 exact: state ၁-၁၄, township per state, citizenship) ----
+var NID_STATES = ['၁','၂','၃','၄','၅','၆','၇','၈','၉','၁၀','၁၁','၁၂','၁၃','၁၄'];
+var NID_TOWNSHIPS = {"၁": ["ဗမန", "ဒဖယ", "ဟပန", "ကမန", "ကမတ", "ကပတ", "ခဘဒ", "ခလဖ", "ခဖန", "လဂန", "မကန", "မကတ", "မခဘ", "မလန", "မမန", "မညန", "မစန", "နမန", "ပနဒ", "ပတအ", "ပဝန", "ဖကန", "ဆဘန", "ဆဒန", "ဆလန", "ဆပဘ", "တနန", "ဝမန", "ရဗယ", "ရကန", "အဂယ", "ဆဘတ"], "၂": ["ဘလခ", "ဒမဆ", "လကန", "မစန", "ဖဆန", "ဖရဆ", "ရတန", "ရသန"], "၃": ["ဘအန", "ဘဂလ", "ဘကလ", "ဘသဆ", "ကဒန", "ကကရ", "ကမမ", "ကဆက", "လဘန", "လသန", "မဝတ", "ပကန", "ဖအန", "ဖပန", "စကလ", "သတက", "သတန", "ဝလမ", "ရရသ"], "၄": ["ဟခန", "ထတလ", "ကခန", "ကပလ", "မတန", "မတပ", "ပလဝ", "ဖလန", "ဆမန", "တတန", "တဇန", "ရခဒ", "ရဇန"], "၅": ["အတန", "အရတ", "ဗမန", "ဘတလ", "ဒဟန", "ဒပယ", "ဟမလ", "ဆမရ", "ထခန", "ထပခ", "ကဘလ", "ကလထ", "ကလန", "ကလတ", "ကလဝ", "ကမန", "ကနန", "ကသန", "ခဥန", "ခဥတ", "ခပန", "ခတန", "လဟန", "လရန", "မကန", "မလန", "မမန", "မမတ", "မပလ", "မသန", "မရန", "နယန", "ငဇန", "ပလဘ", "ပလန", "ပဆန", "ဖပန", "စကန", "ဆလက", "တမန", "တဆန", "ဝလန", "ဝသန", "ရဘန", "ယမပ", "ရဥန", "ရသက"], "၆": ["ဘပန", "ထဝန", "ကလအ", "ကစန", "ကသန", "ကရရ", "ခမက", "လလန", "မအန", "မအရ", "မမန", "မတန", "ငရက", "ပကမ", "ပလန", "ပလတ", "တနသ", "တသရ", "သရခ", "ရဖန"], "၇": ["အဖန", "အတန", "ဒဥန", "ထတပ", "ကကန", "ကပက", "ကတခ", "ကတတ", "ကဝန", "လပတ", "မဒန", "မလန", "မညန", "နတလ", "ညလပ", "ပခန", "ပခတ", "ပမန", "ပနက", "ပတလ", "ပတန", "ပတဆ", "ပတတ", "ဖမန", "တငန", "သကန", "သနပ", "သဆန", "သဝတ", "ဝမန", "ရကန", "ရတန", "ရတရ", "ဇကန"], "၈": ["အလန", "ဂဂန", "ထလန", "ကထန", "ကမန", "ခမန", "မဘန", "မထန", "မကန", "မလန", "မမန", "မတန", "မသန", "နမန", "ငဖန", "ပခက", "ပမန", "ပဖန", "စကန", "စလန", "ဆမန", "ဆပဝ", "ဆဖန", "စတရ", "တတက", "သရန", "ရမန", "ရနခ", "ရစက"], "၉": ["အမရ", "အမဇ", "ဥတသ", "ဒခသ", "ကမန", "ကပတ", "ကဆန", "ခအဇ", "ခမစ", "လဝန", "မဟမ", "မထလ", "မကန", "မခန", "မလန", "မမန", "မနမ", "မနတ", "မတရ", "မသန", "မရမ", "မရတ", "နထက", "ငသရ", "ငဇန", "ညဥန", "ပဘန", "ပဗသ", "ပကခ", "ပမန", "ပဥလ", "ပသက", "စကန", "စကတ", "တကန", "တကတ", "တတဥ", "တသန", "သပက", "သစန", "ဝတန", "ရကန", "ရမသ", "ဇဗသ", "ဇယသ"], "၁၀": ["ဘလန", "ကထန", "ကခမ", "ကမရ", "ခဆန", "ခဇန", "လမန", "မဒန", "မလမ", "ပမန", "သထန", "သဖရ", "ရမန"], "၁၁": ["အမန", "ဘသတ", "ဂမန", "ကဖန", "ကတလ", "ကတန", "မအန", "မအတ", "မဥန", "မပန", "မပတ", "ပတန", "ပဏတ", "ပနတ", "စတန", "တကန", "တပဝ", "သတန", "ရဗန", "ရသတ", "မတန", "ပဏက"], "၁၂": ["အလန", "အစန", "ဗဟန", "ဗတထ", "ဒဂမ", "ဒဂန", "ဒဂဆ", "ဒဂတ", "ဒဂရ", "ဒလန", "ဒပန", "ထတပ", "ကကက", "ကခက", "ကမန", "ကမတ", "ကမရ", "ကတန", "ကတတ", "ခရန", "လကန", "လမန", "လမတ", "လသန", "လသယ", "မဘန", "မဂဒ", "မဂတ", "မရက", "ဥကမ", "ဥကတ", "ပဘတ", "ပဇတ", "ဆကခ", "ဆကန", "စခန", "တကန", "တမန", "တတထ", "တတန", "သဃက", "သကတ", "သခန", "သလန", "ရကန", "ရပသ", "လယရ", "လယန"], "၁၃": ["အပန", "အတန", "အသယ", "ဟဟန", "ဟမန", "ဟပန", "ဟပတ", "ကဟန", "ကကန", "ကခန", "ကလဒ", "ကလထ", "ကလန", "ကလတ", "ကမန", "ကတလ", "ကတန", "ကတတ", "ကသန", "ခလန", "ခရဟ", "လကန", "လခန", "လခတ", "လလန", "လရန", "မဘန", "မဟရ", "မထန", "မထတ", "မကန", "မကတ", "မခန", "မခတ", "မလန", "မလတ", "မမထ", "မမန", "မမတ", "မနန", "မငန", "မပန", "မပတ", "မဖန", "မဖတ", "မယတ", "မဆန", "မစတ", "မဆတ", "မတန", "မတတ", "မယထ", "မယန", "မရန", "မရတ", "နဆန", "နခန", "နခတ", "နမတ", "နဖန", "နစန", "နတရ", "ညရန", "ပလန", "ပလတ", "ပပက", "ပဆန", "ပဆတ", "ပတယ", "ပဝန", "ဖခန", "ဆဆန", "တကန", "တခလ", "တလန", "တမည", "တတန", "တယန", "သနန", "သပန", "ရငန", "ရညန", "ရစန", "ပယန"], "၁၄": ["အဂပ", "အမန", "အမတ", "ဘကလ", "ဒဒရ", "ဓနဖ", "ဟကက", "ဟသတ", "ကကထ", "ကကန", "ကခန", "ကလန", "ကပန", "လမန", "လပတ", "မအန", "မအပ", "မမက", "မမန", "ငပတ", "ငဆန", "ငသခ", "ငရက", "ညတန", "ပစလ", "ပတန", "ပသအ", "ပသန", "ပသရ", "ဖပန", "သပန", "ဝခမ", "ရကန", "ရသယ", "ဇလန"]};
+var NID_CITIZENSHIP = [{display:'နိုင်',code:'N'},{display:'ဧည့်',code:'AC'},{display:'ပြု',code:'NC'},{display:'စ',code:'V'}];
+function nidSelectHtml(id, label) {
+  return '<div><div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">' + esc(label) + '</div>'
+    + '<select id="' + id + '" style="width:100%;box-sizing:border-box;padding:12px 6px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff"></select></div>';
+}
+function fillNidTownships(state, restore) {
+  var el = document.getElementById('f-nidTownship'); if (!el) return;
+  var list = NID_TOWNSHIPS[state] || [];
+  el.innerHTML = list.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('');
+  if (restore) el.value = restore;
+}
+function initNidSelects(saved) {
+  var st = document.getElementById('f-nidState');
+  if (st) {
+    st.innerHTML = NID_STATES.map(function (v) { return '<option value="' + v + '">' + v + '</option>'; }).join('');
+    if (saved.nidState) st.value = saved.nidState;
+    fillNidTownships(st.value, saved.nidTownship);
+    st.onchange = function () { fillNidTownships(st.value, ''); persistProfile(); };
+  }
+  var ct = document.getElementById('f-nidCitizenship');
+  if (ct) {
+    ct.innerHTML = NID_CITIZENSHIP.map(function (c) { return '<option value="' + esc(c.display) + '" data-code="' + c.code + '">' + esc(c.display) + '</option>'; }).join('');
+    if (saved.nidCitizenship) ct.value = saved.nidCitizenship;
+  }
+  var day = document.getElementById('f-birthDay');
+  if (day) { day.innerHTML = Array.from({length:31},function(_,i){return '<option value="'+(i+1)+'">'+(i+1)+'</option>';}).join(''); if (saved.birthDay) day.value = saved.birthDay; }
+  var mon = document.getElementById('f-birthMonth');
+  if (mon) { var names=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    mon.innerHTML = names.map(function(n,i){return '<option value="'+(i+1)+'">'+n+'</option>';}).join(''); if (saved.birthMonth) mon.value = saved.birthMonth; }
+}
+
 // ---- Profile store (localStorage, multiple profiles; values never logged) ----
 var PROFILE_KEY = 'cxr_profiles_v1';
 function loadProfiles() {
@@ -943,18 +975,21 @@ function profileRowHtml() {
   return '<div class="cxr-card" style="display:flex;gap:6px;align-items:center;padding:12px">'
     + '<div style="width:34px;height:34px;border-radius:50%;background:#2456D6;flex:none"></div>'
     + '<select id="cxr-profile-sel" onchange="__cxr_profileSelect(this.value)" style="flex:1;min-width:0;padding:10px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff">' + opts + '</select>'
-    + btn('+', '__cxr_profileAdd()') + btn('Edit', '__cxr_profileEdit()') + btn('Del', '__cxr_profileDel()')
-    + btn('Exp', '__cxr_profileExport()') + btn('Imp', '__cxr_profileImport()')
-    + '<input id="cxr-profile-file" type="file" accept="application/json" style="display:none" onchange="__cxr_profileImportFile(this)">'
+    + btn('+', '__cxr_profileAdd()') + btn('✎', '__cxr_profileRename()') + btn('🗑', '__cxr_profileDel()')
+    + btn('📤', '__cxr_profileExport()') + btn('📥', '__cxr_profileImport()')
+    + '<input id="cxr-profile-file" type="file" accept="application/json,.json" style="display:none" onchange="__cxr_profileImportFile(this)">'
     + '</div>';
 }
 window.__cxr_profileSelect = function (v) { __profiles.active = parseInt(v, 10) || 0; saveProfiles(__profiles); mark('t_profile_select', {}); window.__cxr_register(); };
 window.__cxr_profileAdd = function () { var n = prompt('Profile name'); if (!n) return; __profiles.list.push({ name: n, data: {} }); __profiles.active = __profiles.list.length - 1; saveProfiles(__profiles); window.__cxr_register(); };
-window.__cxr_profileEdit = function () { var pr = activeProfile(); var n = prompt('Profile name', pr.name); if (!n) return; pr.name = n; saveProfiles(__profiles); window.__cxr_register(); };
-window.__cxr_profileDel = function () { if (__profiles.list.length <= 1) return; if (!confirm('Delete profile?')) return; __profiles.list.splice(__profiles.active, 1); __profiles.active = 0; saveProfiles(__profiles); window.__cxr_register(); };
+window.__cxr_profileRename = function () { var pr = activeProfile(); var n = prompt('Rename profile', pr.name); if (!n) return; pr.name = n; saveProfiles(__profiles); window.__cxr_register(); };
+window.__cxr_profileDel = function () { if (__profiles.list.length <= 1) return; if (!confirm('Delete profile "' + activeProfile().name + '"?')) return; __profiles.list.splice(__profiles.active, 1); __profiles.active = 0; saveProfiles(__profiles); window.__cxr_register(); };
 window.__cxr_profileExport = function () {
-  var blob = new Blob([JSON.stringify(__profiles, null, 2)], { type: 'application/json' });
-  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ceir-profiles.json'; a.click();
+  var text = JSON.stringify(__profiles, null, 2);
+  try { Android.saveTextFile('ceir-profiles.json', text); } catch (e) {
+    var blob = new Blob([text], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ceir-profiles.json'; a.click();
+  }
   mark('t_profile_export', {});
 };
 window.__cxr_profileImport = function () { var f = document.getElementById('cxr-profile-file'); if (f) f.click(); };
@@ -1100,23 +1135,23 @@ window.__cxr_register = function () {
     + '<div class="cxr-card"><h3>📝 Register</h3>'
     + '<div id="cxr-ts-slot"></div></div>'
     + '<div class="cxr-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">4</span> National ID</h3>'
-    + '<div style="display:flex;gap:8px"><div style="flex:1">' + fieldHtml('f-nidState', 'State/Div.') + '</div>'
-    + '<div style="flex:1">' + fieldHtml('f-nidTownship', 'Township') + '</div>'
-    + '<div style="flex:1">' + fieldHtml('f-nidCitizenship', 'Citizenship') + '</div>'
+    + '<div style="display:flex;gap:8px"><div style="flex:1">' + nidSelectHtml('f-nidState', 'State/Division') + '</div>'
+    + '<div style="flex:1">' + nidSelectHtml('f-nidTownship', 'Township') + '</div>'
+    + '<div style="flex:1.4">' + nidSelectHtml('f-nidCitizenship', 'Type of Citizenship') + '</div>'
     + '<div style="flex:1">' + fieldHtml('f-nidRegNo', 'Register No') + '</div></div>'
     + '<input id="f-nationalId" type="hidden"></div>'
     + '<div class="cxr-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">5</span> Personal Info</h3>'
     + fieldHtml('f-fullName', 'Full Name *')
-    + '<div style="display:flex;gap:8px"><div style="flex:1">' + fieldHtml('f-birthDay', 'Day') + '</div>'
-    + '<div style="flex:1">' + fieldHtml('f-birthMonth', 'Month') + '</div>'
+    + '<div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">Birthday</div>'
+    + '<div style="display:flex;gap:8px"><div style="flex:1">' + nidSelectHtml('f-birthDay', 'Day') + '</div>'
+    + '<div style="flex:1.4">' + nidSelectHtml('f-birthMonth', 'Month') + '</div>'
     + '<div style="flex:1">' + fieldHtml('f-birthYear', 'Year') + '</div></div>'
     + '<input id="f-birthday" type="hidden">'
     + fieldHtml('f-address', 'Address *')
     + fieldHtml('f-email', 'Email', 'email')
     + fieldHtml('f-phone', 'Phone *', 'tel')
-    + selectHtml('f-region', 'Tax Office State *')
-    + selectHtml('f-taxOffice', 'Tax Office *')
-    + selectHtml('f-township', 'Township')
+    + '<div style="display:flex;gap:8px"><div style="flex:1">' + selectHtml('f-region', 'Tax Office State') + '</div>'
+    + '<div style="flex:1">' + selectHtml('f-taxOffice', 'Tax Office') + '</div></div>'
     + selectHtml('f-docType', 'Document type')
     + fieldHtml('f-taxpayerType', 'Taxpayer type', 'text', 'LEGAL_INDIVIDUAL')
     + '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:10px"><input id="f-isForeigner" type="checkbox"> Foreigner</label>'
@@ -1129,6 +1164,7 @@ window.__cxr_register = function () {
     + '</div>'
     + '<button class="cxr-btn cxr-bp" onclick="__cxr_submitRegister()">Confirm &amp; Submit</button>'
     + buttonsHtml() + creditHtml());
+  initNidSelects((activeProfile() || {}).data || {});
   applyProfile();
   // save profile on any form input (values never logged)
   var root = document.getElementById('cxr-in');
@@ -1149,17 +1185,13 @@ window.__cxr_register = function () {
       fillSelect('f-taxOffice', listOf(r.json), 'officeCode', ['officeNameMm', 'officeNameEn', 'officeCode']);
       if (restore.taxOffice) setVal('f-taxOffice', restore.taxOffice);
     }).catch(function () {});
-    apiJSON('GET', '/openapi/API/Filters/township?regionCode=' + encodeURIComponent(code), null).then(function (r) {
-      fillSelect('f-township', listOf(r.json), 'code', ['townshipMm', 'townshipEn', 'nameMm', 'nameEn', 'code']);
-      if (restore.township) setVal('f-township', restore.township);
-    }).catch(function () {});
   }
 };
 function formVal(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
 window.__cxr_submitRegister = function () {
   var nid = formVal('f-nationalId');
   if (formVal('f-nidState') && formVal('f-nidRegNo')) {
-    nid = formVal('f-nidState') + '/' + formVal('f-nidTownship') + '(' + (formVal('f-nidCitizenship') || 'N') + ')' + formVal('f-nidRegNo');
+    nid = formVal('f-nidState') + '/' + formVal('f-nidTownship') + '(' + (formVal('f-nidCitizenship') || 'နိုင်') + ')' + formVal('f-nidRegNo');
     setVal('f-nationalId', nid);
   }
   var bday = formVal('f-birthday');
@@ -1179,8 +1211,8 @@ window.__cxr_submitRegister = function () {
     fullName: formVal('f-fullName'), nationalId: nid,
     birthday: bday, phone: formVal('f-phone'),
     email: formVal('f-email') || null, address: formVal('f-address'),
-    taxOfficeCode: formVal('f-taxOffice'), taxOfficeDivision: offDiv || formVal('f-region'),
-    regionCode: formVal('f-region') || null, townshipCode: formVal('f-township') || null, uin: null
+    taxOfficeCode: formVal('f-taxOffice'), taxOfficeDivision: offDiv || null,
+    regionCode: null, townshipCode: null, uin: null
   };
   var errEl = document.getElementById('f-err');
   if (!applicant.fullName || !applicant.nationalId || !applicant.birthday || !applicant.phone || !applicant.address || !applicant.taxOfficeCode) {
