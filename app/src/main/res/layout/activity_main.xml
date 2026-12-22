@@ -131,7 +131,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Error"
-                android:textSize="15sp"
+                android:textSize="13sp"
                 android:textColor="#B3261E"
                 android:gravity="center"
                 android:layout_marginBottom="20dp" />
@@ -159,9 +159,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginVertical="10dp"
-        android:padding="12dp"
+        android:layout_marginHorizontal="10dp"
+        android:layout_marginVertical="6dp"
+        android:padding="8dp"
         android:background="@drawable/bg_logbar">
         <LinearLayout
             android:layout_width="match_parent"
@@ -175,53 +175,53 @@
                 android:text="📋 Log"
                 android:textStyle="bold"
                 android:textColor="#FFFFFF"
-                android:textSize="16sp" />
+                android:textSize="13sp" />
             <Spinner
                 android:id="@+id/logFilter"
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:background="@drawable/bg_log_show_pill" />
+                android:layout_height="30dp"
+                android:background="@drawable/bg_log_filter_white" />
             <Button
                 android:id="@+id/logShowBtn"
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
+                android:layout_height="30dp"
                 android:minWidth="0dp"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_log_copy_pill"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="10dp"
                 android:text="Hide"
-                android:textSize="13sp"
-                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textColor="#E2E8F0"
                 android:stateListAnimator="@null" />
             <Button
                 android:id="@+id/logCopyBtn"
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
+                android:layout_height="30dp"
                 android:minWidth="0dp"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_log_copy_pill"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="10dp"
                 android:text="Copy"
-                android:textSize="13sp"
-                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textColor="#E2E8F0"
                 android:stateListAnimator="@null" />
             <Button
                 android:id="@+id/logDownloadBtn"
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
+                android:layout_height="30dp"
                 android:minWidth="0dp"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_log_copy_pill"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="10dp"
                 android:text="⬇"
-                android:textSize="15sp"
+                android:textSize="13sp"
                 android:textColor="#FFFFFF"
                 android:stateListAnimator="@null" />
         </LinearLayout>
         <ScrollView
             android:id="@+id/logScroll"
             android:layout_width="match_parent"
-            android:layout_height="130dp"
+            android:layout_height="100dp"
             android:layout_marginTop="8dp">
             <TextView
                 android:id="@+id/logText"
