@@ -254,6 +254,26 @@ class MainActivity : AppCompatActivity() {
             }
 
             webView.webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    try {
+                        val u = android.net.Uri.parse(url ?: "")
+                        if ((u.host ?: "").contains("ird.gov.mm")) testLog("ird-nav ${u.host}${u.path}")
+                    } catch (e: Exception) { }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?, request: android.webkit.WebResourceRequest?,
+                    errorResponse: android.webkit.WebResourceResponse?
+                ) {
+                    super.onReceivedHttpError(view, request, errorResponse)
+                    try {
+                        val u = request?.url
+                        if (request?.isForMainFrame == true && (u?.host ?: "").contains("ird.gov.mm"))
+                            testLog("ird-http ${errorResponse?.statusCode} ${u?.host}${u?.path}")
+                    } catch (e: Exception) { }
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     // Boot once: inject immediately after page load.
@@ -692,17 +712,6 @@ class MainActivity : AppCompatActivity() {
                 else "{}"
             } catch (ex: Exception) {
                 "{}"
-            }
-        }
-
-        /** IRD portal: POST form EncryptedPayload in WebView. Payload never logged. */
-        @JavascriptInterface
-        fun openIrdPortal(encryptedPayload: String) {
-            runOnUiThread {
-                try {
-                    val data = ("EncryptedPayload=" + java.net.URLEncoder.encode(encryptedPayload, "UTF-8")).toByteArray(Charsets.UTF_8)
-                    webView.postUrl("https://onlinepayment.ird.gov.mm/transaction/ird/v2.0/request", data)
-                } catch (e: Exception) { Log.e("CEIR", "openIrdPortal error", e) }
             }
         }
 

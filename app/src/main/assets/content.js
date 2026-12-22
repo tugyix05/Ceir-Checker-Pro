@@ -1,7 +1,7 @@
 // ============================================================
 // CEIR Checker App — content.js (v106b-based, headless)
 // Turnstile per-action tokens → CEIR API → result HTML overlay
-// Bridge: Android.onResult / onError / onProgress / copyText / goBack / openIrdPortal
+// Bridge: Android.onResult / onError / onProgress / copyText / goBack
 // ============================================================
 (function () {
 'use strict';
@@ -925,7 +925,7 @@ function buildResultJson(list, info, brand, model) {
 //    (tax-office-list), /Filters/document-type (document-type-list); township static ext list, no API
 //  submitPayment/submitToPhub: POST /openapi/API/phub/payment?declarationHash=&altchaData=<payment-hub>
 //    body applicant object -> HTML with hidden EncryptedPayload
-//  IRD: Android.openIrdPortal posts EncryptedPayload form (payment options live on IRD page)
+//  IRD: in-page form submit posts EncryptedPayload (payment options live on IRD page)
 // UNKNOWN: sitekeys for new actions (fallback hooked/default), taxOfficeDivision value,
 //  applicant id/requestId source, IRD final user payment page step.
 var __cxr_state = null;
@@ -1346,7 +1346,7 @@ window.__cxr_submitRegister = function (btn) {
     id: null, requestId: null,
     taxpayerType: 'Individual', isForeigner: false, tin: null,
     nationalId: nid, fullName: formVal('f-fullName'), birthday: bday,
-    address: formVal('f-address'), email: '', phone: formVal('f-phone'),
+    address: formVal('f-address'), email: formVal('f-email'), phone: formVal('f-phone'),
     regionCode: null, townshipCode: null, uin: null,
     taxOfficeDivision: division || null, taxOfficeCode: formVal('f-taxOffice')
   };
@@ -1504,7 +1504,17 @@ window.__cxr_pay = function (btn) {
     if (!payload) throw new Error('EncryptedPayload မတွေ့ (phub status ' + r.status + ')');
     mark('t_pay_phub_ok', {});
     lsDel('__CEIR_V108_PAYSTATE__'); lsDel('__CEIR_V108_RESUME_INTENT__');
-    try { Android.openIrdPortal(payload); } catch (e) { throw new Error('IRD portal မရ'); }
+    try {
+      var irdForm = document.createElement('form');
+      irdForm.method = 'POST';
+      irdForm.action = 'https://onlinepayment.ird.gov.mm/transaction/ird/v2.0/request';
+      irdForm.style.display = 'none';
+      var irdInput = document.createElement('input');
+      irdInput.type = 'hidden'; irdInput.name = 'EncryptedPayload'; irdInput.value = payload;
+      irdForm.appendChild(irdInput); document.body.appendChild(irdForm);
+      console.log('[CEIR] ird-form-submit');
+      irdForm.submit();
+    } catch (e) { throw new Error('IRD portal မရ'); }
     mark('t_pay_ird_portal', {});
     restore(); __busy.pay = false;
   }).catch(function (e) {
