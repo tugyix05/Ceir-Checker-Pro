@@ -648,12 +648,7 @@ function setHtml(html) {
   ensureOverlay();
   document.getElementById('cxr-in').innerHTML = html;
 }
-function headerHtml(sub) {
-  return '<div style="display:flex;background:#fff;border-radius:999px;padding:4px;margin:4px 0 16px;box-shadow:0 2px 12px rgba(15,40,90,.08)">'
-    + '<span style="flex:1;text-align:center;background:linear-gradient(135deg,#2456D6,#1D4ED8);color:#fff;border-radius:999px;padding:9px;font-size:13px;font-weight:700">1 \u00b7 Check</span>'
-    + '<span style="flex:1;text-align:center;padding:9px;font-size:13px;color:#64748B">2 \u00b7 Register</span>'
-    + '<span style="flex:1;text-align:center;padding:9px;font-size:13px;color:#64748B">3 \u00b7 Pay</span></div>';
-}
+function headerHtml(sub) { return ''; }
 function showLoading(msg) {
   setHtml(headerHtml('secure check')
     + '<div class="cxr-card">'
@@ -971,10 +966,9 @@ function profileRowHtml() {
   var opts = __profiles.list.map(function (pr, i) {
     return '<option value="' + i + '"' + (i === __profiles.active ? ' selected' : '') + '>' + esc(pr.name) + '</option>';
   }).join('');
-  function btn(label, fn) { return '<button class="cxr-copy" style="padding:10px 8px" onclick="' + fn + '">' + label + '</button>'; }
+  function btn(label, fn) { return '<button class="cxr-copy" style="flex:0 0 44px;height:44px;padding:0;text-align:center" onclick="' + fn + '">' + label + '</button>'; }
   return '<div class="cxr-card" style="display:flex;gap:6px;align-items:center;padding:12px">'
-    + '<div style="width:34px;height:34px;border-radius:50%;background:#2456D6;flex:none"></div>'
-    + '<select id="cxr-profile-sel" onchange="__cxr_profileSelect(this.value)" style="flex:1;min-width:0;padding:10px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff">' + opts + '</select>'
+    + '<select id="cxr-profile-sel" onchange="__cxr_profileSelect(this.value)" style="flex:1;min-width:0;height:44px;padding:0 10px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff">' + opts + '</select>'
     + btn('+', '__cxr_profileAdd()') + btn('✎', '__cxr_profileRename()') + btn('🗑', '__cxr_profileDel()')
     + btn('📤', '__cxr_profileExport()') + btn('📥', '__cxr_profileImport()')
     + '<input id="cxr-profile-file" type="file" accept="application/json,.json" style="display:none" onchange="__cxr_profileImportFile(this)">'
@@ -1150,7 +1144,7 @@ window.__cxr_register = function () {
     + '<div style="display:flex;gap:6px;align-items:flex-end"><div style="flex:0 0 58px">' + nidSelectHtml('f-nidState', 'State/Div.') + '</div>'
     + '<div style="flex:0 0 84px">' + nidSelectHtml('f-nidTownship', 'Township') + '</div>'
     + '<div style="flex:0 0 68px">' + nidSelectHtml('f-nidCitizenship', 'Citizenship') + '</div>'
-    + '<div style="flex:1;min-width:104px"><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px;white-space:nowrap;text-align:center">Register No</div>'
+    + '<div style="flex:1;min-width:104px;padding-right:10px;box-sizing:border-box"><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px;white-space:nowrap;text-align:center">Register No</div>'
     + '<input id="f-nidRegNo" type="text" inputmode="numeric" style="width:100%;box-sizing:border-box;height:46px;padding:0 8px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;text-align:center"></div></div>'
     + '<input id="f-nationalId" type="hidden"></div>'
     + '<div class="cxr-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">5</span> Personal Info</h3>'
@@ -1188,11 +1182,16 @@ window.__cxr_register = function () {
   }).catch(function () { fillSelect('f-region', [], 'code', []); });
   var reg = document.getElementById('f-region');
   reg.onchange = function () { if (reg.value) loadRegionLists(reg.value, {}); persistProfile(); };
+  var __taxOfficeCache = window.__cxr_taxOfficeCache || (window.__cxr_taxOfficeCache = {});
   function loadRegionLists(code, restore) {
+    var off = document.getElementById('f-taxOffice');
+    if (__taxOfficeCache[code]) { fillSelect('f-taxOffice', __taxOfficeCache[code], 'officeCode', ['officeNameMm', 'officeNameEn', 'officeCode']); if (restore.taxOffice) setVal('f-taxOffice', restore.taxOffice); return; }
+    if (off) off.innerHTML = '<option value="">Loading...</option>';
     apiJSON('GET', '/openapi/API/backoffice/tax-office?regionCode=' + encodeURIComponent(code), null).then(function (r) {
-      fillSelect('f-taxOffice', listOf(r.json), 'officeCode', ['officeNameMm', 'officeNameEn', 'officeCode']);
+      __taxOfficeCache[code] = listOf(r.json);
+      fillSelect('f-taxOffice', __taxOfficeCache[code], 'officeCode', ['officeNameMm', 'officeNameEn', 'officeCode']);
       if (restore.taxOffice) setVal('f-taxOffice', restore.taxOffice);
-    }).catch(function () {});
+    }).catch(function () { if (off) off.innerHTML = '<option value="">-</option>'; });
   }
 };
 function formVal(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
@@ -1260,23 +1259,26 @@ function kvHtml(k, v) {
   return '<div class="cxr-kv"><span class="k">' + esc(k) + '</span><span class="v">' + esc(v == null || v === '' ? '—' : v) + '</span></div>';
 }
 function renderDeclaration(reg) {
-  var sums = (reg.orderCalculation && reg.orderCalculation.collectingCalculations) || [];
-  var sumHtml = sums.map(function (s) {
-    return kvHtml(s.collectionName || s.collectingType || 'Amount', s.amount);
-  }).join('');
+  var did = reg.DeclarationID || reg.declarationId || '';
+  var amt = reg.amount || reg.basePriceSum || '';
+  __cxr_state.declarationId = did; __cxr_state.amount = amt;
   setHtml(headerHtml('declaration')
-    + '<div class="cxr-card"><h3>🧾 Declaration</h3>'
-    + kvHtml('Declaration ID', reg.DeclarationID || reg.declarationId)
-    + kvHtml('Base price', reg.basePriceSum)
-    + kvHtml('Currency', reg.Currency || 'MMK')
-    + kvHtml('Reason', reg.Reason)
-    + sumHtml
+    + '<div class="cxr-card" style="background:#E8FAEE;border:2px solid #A7F3D0">'
+    + '<h3>\uD83D\uDCB3 Declaration / Pay</h3>'
+    + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:17px;color:#475569">' + esc(did) + '</span>'
+    + '<button class="cxr-copy" style="background:#fff;border:2px solid #A7F3D0;color:#16A34A;padding:8px 18px;border-radius:12px" onclick="__cxr_copyDecl(this)">\uD83D\uDCCB Copy</button></div>'
+    + '<div style="font-size:40px;font-weight:800;color:#16A34A;margin:14px 0">' + esc(amt) + ' MMK</div>'
     + '<div id="cxr-ts-slot"></div>'
-    + '<button class="cxr-btn cxr-bp" onclick="__cxr_pay(\'ird\')">IRD Pay</button>'
+    + '<button class="cxr-btn" style="background:#16A34A;color:#fff;font-size:17px" onclick="__cxr_pay(\'ird\')">Pay ' + esc(amt) + ' MMK \u2192</button>'
     + '<button class="cxr-btn" style="background:#FDECEC;border:2px solid #B3261E;color:#7F1D1D" onclick="__cxr_pay(\'kbzapp\')">KBZ Pay App</button>'
     + '<button class="cxr-btn" style="background:#EFF6FF;border:2px solid #2456D6;color:#2456D6" onclick="__cxr_pay(\'kbzqr\')">KBZPay QR</button>'
     + '</div>' + buttonsHtml() + creditHtml());
 }
+window.__cxr_copyDecl = function (btn) {
+  try { Android.copyText(__cxr_state.declarationId || ''); } catch (e) {}
+  btn.textContent = '\u2713 Copied';
+  setTimeout(function () { btn.textContent = '\uD83D\uDCCB Copy'; }, 1500);
+};
 window.__cxr_pay = function (method) { method = method || 'ird';
   var hash = __cxr_state && __cxr_state.declarationHash;
   if (!hash) { renderError('Declaration hash မရှိ — Register ပြန်တင်ပါ'); return; }
@@ -1287,7 +1289,13 @@ window.__cxr_pay = function (method) { method = method || 'ird';
     .then(function (r) {
       var a = (r.json && (r.json.applicant || r.json)) || null;
       if (!a || !a.fullName) a = __cxr_state.applicant;
-      return a;
+      a = a || {};
+      return { id: a.id != null ? a.id : null, requestId: a.requestId != null ? a.requestId : null,
+        taxpayerType: a.taxpayerType || 'Individual', isForeigner: !!a.isForeigner, tin: a.tin != null ? a.tin : null,
+        nationalId: a.nationalId || null, fullName: a.fullName || null, birthday: a.birthday || null,
+        address: a.address || null, email: a.email || null, phone: a.phone || null,
+        regionCode: a.regionCode != null ? a.regionCode : null, townshipCode: a.townshipCode != null ? a.townshipCode : null,
+        uin: a.uin != null ? a.uin : null, taxOfficeDivision: a.taxOfficeDivision || null, taxOfficeCode: a.taxOfficeCode || null };
     }, function () { return __cxr_state.applicant; })
     .then(function (applicant) {
       // Step 13: phub
@@ -1295,12 +1303,18 @@ window.__cxr_pay = function (method) { method = method || 'ird';
     })
     .then(function (r) {
       var text = r.text || '';
+      try { console.log('[CEIR] phub-response status=' + r.status + ' body=' + maskPersonal(text).slice(0, 600)); } catch (e) {}
       if (/already PAID|already paid/i.test(text)) { renderPayResult('✅ Already PAID', ''); return null; }
-      var m = text.match(/<input[^>]*name=["']EncryptedPayload["'][^>]*>/i);
-      var payload = null;
-      if (m) { var vm = m[0].match(/value=["']([^"']*)["']/i); if (vm) payload = vm[1]; }
+      var m = text.match(/name=["']?EncryptedPayload["']?\s+value=["']([^"']+)["']/i);
+      var payload = m ? m[1] : null;
+      if (payload) { var ta = document.createElement('textarea'); ta.innerHTML = payload; payload = ta.value; }
       if (!payload) throw new Error('EncryptedPayload မတွေ့ (phub status ' + r.status + ')');
       mark('t_pay_phub_ok', {});
+      if (method === 'ird') {
+        try { Android.openIrdPortal(payload); } catch (e) { throw new Error('IRD portal မရ'); }
+        mark('t_pay_ird_portal', {});
+        return null;
+      }
       setLoadMsg('IRD ပို့နေ...');
       // IRD submit via native bridge (cross-origin, smali submitToIrd shape)
       var irdText = '';
