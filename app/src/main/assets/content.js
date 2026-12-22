@@ -1109,17 +1109,26 @@ function evidenceFieldHtml(key, label) {
 function uploadEvidences(hash) {
   var keys = Object.keys(__evidence);
   if (!keys.length || !hash) return Promise.resolve({ uploaded: 0 });
-  return freshTokenQueued('update-evidence').then(function (token) {
-    var fd = new FormData();
-    keys.forEach(function (k) { fd.append('files', __evidence[k].blob, __evidence[k].name); });
-    mark('t_evidence_upload_start', { count: keys.length });
-    return fetch(API_BASE + '/openapi/API/declaration-file?declarationHash=' + encodeURIComponent(hash) + '&altchaData=' + encodeURIComponent(token), {
-      method: 'POST', credentials: 'include', body: fd
-    }).then(function (r) {
-      mark(r.ok ? 't_evidence_upload_ok' : 't_evidence_upload_err', { status: r.status, count: keys.length });
-      return { uploaded: r.ok ? keys.length : 0, status: r.status };
+  var CANDIDATES = ['files', 'file', 'evidence', 'attachments', 'upload'];
+  var remembered = null;
+  try { remembered = localStorage.getItem('cxr_evidence_field'); } catch (e) {}
+  if (remembered && CANDIDATES.indexOf(remembered) > 0) { CANDIDATES.splice(CANDIDATES.indexOf(remembered), 1); CANDIDATES.unshift(remembered); }
+  function attempt(i) {
+    if (i >= CANDIDATES.length) return Promise.resolve({ uploaded: 0 });
+    return freshTokenQueued('update-evidence').then(function (token) {
+      var fd = new FormData();
+      keys.forEach(function (k) { fd.append(CANDIDATES[i], __evidence[k].blob, __evidence[k].name); });
+      mark('t_evidence_upload_start', { count: keys.length, field: CANDIDATES[i] });
+      return fetch(API_BASE + '/openapi/API/declaration-file?declarationHash=' + encodeURIComponent(hash) + '&altchaData=' + encodeURIComponent(token), {
+        method: 'POST', credentials: 'include', body: fd
+      }).then(function (r) {
+        mark(r.ok ? 't_evidence_upload_ok' : 't_evidence_upload_err', { status: r.status, count: keys.length, field: CANDIDATES[i] });
+        if (r.ok) { try { localStorage.setItem('cxr_evidence_field', CANDIDATES[i]); } catch (e) {} return { uploaded: keys.length, status: r.status, field: CANDIDATES[i] }; }
+        return attempt(i + 1);
+      }, function () { return attempt(i + 1); });
     });
-  });
+  }
+  return attempt(0);
 }
 
 window.__cxr_register = function () {
@@ -1214,7 +1223,7 @@ window.__cxr_submitRegister = function () {
   persistProfile();
   var applicant = {
     id: null, requestId: null,
-    taxpayerType: (__cxr_state && __cxr_state.mixed) ? 'ADDITIONAL_INDIVIDUAL' : 'LEGAL_INDIVIDUAL',
+    taxpayerType: 'Individual',
     isForeigner: false,
     tin: null,
     fullName: formVal('f-fullName'), nationalId: nid,
@@ -1232,7 +1241,7 @@ window.__cxr_submitRegister = function () {
   mark('t_register_submit', {});
   showLoading('Register တင်နေ...');
   var body = { imeisList: [{ imeis: __cxr_state.imeis }], applicant: applicant };
-  apiJSON('POST', '/openapi/API/IMEI/RegistrationRequest?source=', body).then(function (r) {
+  apiJSON('POST', '/openapi/API/IMEI/RegistrationRequest?source=' + ((__cxr_state && __cxr_state.mixed) ? 'ADDITIONAL_INDIVIDUAL' : 'LEGAL_INDIVIDUAL'), body).then(function (r) {
     var j = r.json || {};
     try { console.log('[CEIR] register-response status=' + r.status + ' body=' + maskPersonal(String(r.text || '').slice(0, 600))); } catch (e) {}
     if (!r.ok || j.HasError) throw new Error(j.ErrorMessage || ('Register API ' + r.status));
