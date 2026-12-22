@@ -29,7 +29,7 @@ function mark(name, fields) {
   } catch (e) {}
 }
 function setChip(id, text, ok) {
-  try { var el = document.getElementById(id); if (el) { el.textContent = text; el.style.color = ok ? '#137333' : '#8A6100'; } } catch (e) {}
+  try { var el = document.getElementById(id); if (el) { el.textContent = text; el.style.color = ok ? 'var(--chip-ok)' : 'var(--chip-warn)'; } } catch (e) {}
   try { if (typeof Android !== 'undefined' && Android.onPanelState) Android.onPanelState(id, text, !!ok); } catch (e) {}
 }
 
@@ -333,7 +333,7 @@ function ensureWidgetSlotInner(action, slot) {
       try {
         var wid = window.turnstile.render(holder, {
           sitekey: key, action: action,
-          theme: 'auto', appearance: 'always', execution: 'execute', size: 'normal',
+          theme: (window.__cxr_isDark && window.__cxr_isDark()) ? 'dark' : 'light', appearance: 'always', execution: 'execute', size: 'normal',
           callback: function (t) { mark('t_token_ok', { widget_id: k, token_len: String(t||'').length }); setChip('cxr-chip-ts', '✓ Turnstile', true); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); },
           'before-interactive-callback': function () {
             console.log('[CEIR] turnstile interaction needed action=' + action + ' slot=' + slot);
@@ -641,55 +641,74 @@ function shortImei(im) {
 
 // ---------------- overlay UI ----------------
 var CSS = ''
-+ '.cxr{position:fixed;inset:0;z-index:2147483647;background:linear-gradient(180deg,#F4F7FD,#E8EEF9);overflow-y:auto;font-family:-apple-system,"Segoe UI",sans-serif;color:#111827;}'
++ '.cxr{--bg1:#F4F7FD;--bg2:#E8EEF9;--card:#FFFFFF;--text:#111827;--muted:#64748B;--border:#E2E8F0;--border2:#CBD5E1;--input-bg:#FFFFFF;--input-bg2:#F8FAFC;--accent:#2456D6;--gold:#B8860B;--chip-bg:#FFFBEB;--chip-border:#FDE68A;--chip-text:#92400E;--chip-ok:#137333;--chip-warn:#8A6100;--green-bg:#E7F6EC;--green-text:#137333;--red-bg:#FDECEC;--red-text:#B3261E;--red-border:#F3B8B3;--blue-bg:#DBEAFE;--blue-text:#1E40AF;--paid-bg:#E7F6EC;--err-bg:#FDECEC;--pay-bg:#E8FAEE;--pay-border:#A7F3D0;--amount:#16A34A;--decl-id:#475569;--done-id:#1e3a8a;--done-red:#b91c1c;--done-blue:#1e3a8a;--ev-bg:#F8FAFC;--ev-btn-bg:#FDECEC;--ev-btn-text:#7F1D1D;--sheet:#FFFFFF;--cancel-bg:#F1F5F9;--num-bg:#DBEAFE;--num-text:#2456D6;--verify-bg:#FFFBEB;--verify-text:#0B1220;--verify-sub:#64748B;--shadow:0 8px 28px rgba(15,40,90,.10);color-scheme:light;position:fixed;inset:0;z-index:2147483647;background:linear-gradient(180deg,var(--bg1),var(--bg2));overflow-y:auto;font-family:-apple-system,"Segoe UI",sans-serif;color:var(--text);}'
++ '.cxr.cxr-dark{--bg1:#0A0A0B;--bg2:#0A0A0B;--card:#141416;--text:#F5F5F4;--muted:#A1A1AA;--border:#26262B;--border2:#3F3F46;--input-bg:#16161A;--input-bg2:#16161A;--accent:#FFC400;--gold:#FFC400;--chip-bg:#1A1608;--chip-border:#FFC400;--chip-text:#FFC400;--chip-ok:#4ADE80;--chip-warn:#FFC400;--green-bg:#10251A;--green-text:#4ADE80;--red-bg:#2A1215;--red-text:#F87171;--red-border:#7F1D1D;--blue-bg:#172554;--blue-text:#93C5FD;--paid-bg:#10251A;--err-bg:#2A1215;--pay-bg:#0F1F16;--pay-border:#166534;--amount:#4ADE80;--decl-id:#D4D4D8;--done-id:#93C5FD;--done-red:#F87171;--done-blue:#93C5FD;--ev-bg:#16161A;--ev-btn-bg:#2A1215;--ev-btn-text:#F87171;--sheet:#1C1C1F;--cancel-bg:#26262B;--num-bg:#3A2E00;--num-text:#FFC400;--verify-bg:#1A1608;--verify-text:#F5F5F4;--verify-sub:#A1A1AA;--shadow:0 8px 28px rgba(0,0,0,.45);color-scheme:dark;}'
 + '.cxr-in{max-width:480px;margin:0 auto;padding:18px 14px 26px;}'
 + '.cxr-h{text-align:center;margin-bottom:14px;}'
-+ '.cxr-h h1{font-size:20px;font-weight:800;margin:0;color:#111827;}'
-+ '.cxr-h h1 span{color:#2456D6;}'
-+ '.cxr-h p{font-size:11px;color:#64748B;margin:2px 0 0;}'
-+ '.cxr-card{background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 8px 28px rgba(15,40,90,.10);border-radius:20px;padding:18px;margin-bottom:12px;}'
-+ '.cxr-card h3{font-size:14px;font-weight:700;margin:0 0 10px;color:#111827;}'
++ '.cxr-h h1{font-size:20px;font-weight:800;margin:0;color:var(--text);}'
++ '.cxr-h h1 span{color:var(--accent);}'
++ '.cxr-h p{font-size:11px;color:var(--muted);margin:2px 0 0;}'
++ '.cxr-card{background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:20px;padding:18px;margin-bottom:12px;color:var(--text);}'
++ '.cxr-card h3{font-size:14px;font-weight:700;margin:0 0 10px;color:var(--text);}'
 + '.cxr-chead{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;}'
 + '.cxr-chead h3{margin:0;}'
-+ '.cxr-kv{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #E2E8F0;font-size:13px;}'
++ '.cxr-kv{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;}'
 + '.cxr-kv:last-child{border-bottom:none;}'
-+ '.cxr-kv .k{color:#64748B;font-weight:600;white-space:nowrap;}'
-+ '.cxr-kv .v{font-weight:700;text-align:right;color:#111827;}'
++ '.cxr-kv .k{color:var(--muted);font-weight:600;white-space:nowrap;}'
++ '.cxr-kv .v{font-weight:700;text-align:right;color:var(--text);}'
 + '.cbadge{font-size:11px;padding:3px 10px;border-radius:999px;font-weight:700;white-space:nowrap;}'
-+ '.cb-green{background:#E7F6EC;color:#137333;}'
-+ '.cb-red{background:#FDECEC;color:#B3261E;}'
++ '.cb-green{background:var(--green-bg);color:var(--green-text);}'
++ '.cb-red{background:var(--red-bg);color:var(--red-text);}'
++ '.cb-blue{background:var(--blue-bg);color:var(--blue-text);}'
 + '.cxr-grid2{display:grid;grid-template-columns:1fr 1fr;}'
 + '.cxr-grid2>div{padding:0 8px;min-width:0;}'
-+ '.cxr-grid2>div:first-child{border-right:1px dashed #E2E8F0;}'
-+ '.cxr-srow{padding:7px 2px;border-bottom:1px solid #E2E8F0;}'
++ '.cxr-grid2>div:first-child{border-right:1px dashed var(--border);}'
++ '.cxr-srow{padding:7px 2px;border-bottom:1px solid var(--border);}'
 + '.cxr-srow:last-child{border-bottom:none;}'
-+ '.cxr-srow .sk{color:#64748B;font-weight:600;font-size:12px;margin-bottom:5px;white-space:nowrap;}'
-+ '.cxr-imei{font-size:13px;margin-bottom:6px;font-weight:700;color:#111827;white-space:nowrap;}'
-+ '.cxr-imei code{font-size:12px;color:#111827;font-weight:400;white-space:nowrap;}'
-+ '.cxr-paid{background:#E7F6EC;border:2px solid #16A34A;text-align:center;}'
-+ '.cxr-paid .t{font-size:18px;font-weight:800;color:#137333;margin-bottom:8px;}'
++ '.cxr-srow .sk{color:var(--muted);font-weight:600;font-size:12px;margin-bottom:5px;white-space:nowrap;}'
++ '.cxr-imei{font-size:13px;margin-bottom:6px;font-weight:700;color:var(--text);white-space:nowrap;}'
++ '.cxr-imei code{font-size:12px;color:var(--text);font-weight:400;white-space:nowrap;}'
++ '.cxr-paid{background:var(--paid-bg);border:2px solid #16A34A;text-align:center;}'
++ '.cxr-paid .t{font-size:18px;font-weight:800;color:var(--green-text);margin-bottom:8px;}'
 + '.cxr-btn{width:100%;padding:16px;font-size:16px;font-weight:800;border:none;border-radius:16px;cursor:pointer;margin-top:8px;}'
-+ '.cxr-bp{background:linear-gradient(135deg,#2456D6,#1E40AF);color:#FFFFFF;box-shadow:0 8px 20px rgba(36,86,214,.35);}'
-+ '.cxr-bd{background:#E2E8F0;color:#111827;}'
++ '.cxr-bp{background:#FFC400;color:#000000;box-shadow:0 8px 20px rgba(255,196,0,.25);}'
++ '.cxr-bd{background:var(--border);color:var(--text);}'
 + '.cxr-row2{display:flex;gap:8px;}'
 + '.cxr-row2 .cxr-btn{margin-top:8px;}'
-+ '.cxr-copy{font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;cursor:pointer;font-weight:700;color:#64748B;}'
++ '.cxr-copy{font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid var(--border2);background:var(--input-bg);cursor:pointer;font-weight:700;color:var(--text);}'
 + '.cxr-imeirow{display:flex;align-items:center;justify-content:space-between;gap:8px;}'
-+ '.cxr-load{text-align:center;padding:60px 20px;color:#64748B;font-size:14px;}'
-+ '.cxr-spin{width:36px;height:36px;border:4px solid #E2E8F0;border-top-color:#2456D6;border-radius:50%;margin:0 auto 16px;animation:cxrspin 1s linear infinite;}'
++ '.cxr-load{text-align:center;padding:60px 20px;color:var(--muted);font-size:14px;}'
++ '.cxr-spin{width:36px;height:36px;border:4px solid var(--border);border-top-color:var(--accent);border-radius:50%;margin:0 auto 16px;animation:cxrspin 1s linear infinite;}'
 + '@keyframes cxrspin{to{transform:rotate(360deg);}}'
-+ '.cxr-err{background:#FDECEC;border:1px solid #F3B8B3;color:#B3261E;border-radius:12px;padding:14px;font-size:14px;}'
-+ '.cxr-diag{background:#0A0A0B;color:#CBD5E1;border:1px solid #26262B;font-family:monospace;font-size:11px;line-height:1.5;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;margin:10px 0;}';
++ '.cxr-err{background:var(--err-bg);border:1px solid var(--red-border);color:var(--red-text);border-radius:12px;padding:14px;font-size:14px;}'
++ '.cxr-diag{background:#0A0A0B;color:#CBD5E1;border:1px solid #26262B;font-family:monospace;font-size:11px;line-height:1.5;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;margin:10px 0;}'
++ '.cxr input,.cxr select,.cxr button{font-family:inherit;}'
++ '.cxr input,.cxr select{background:var(--input-bg);color:var(--text);}'
++ '.cxr input::placeholder{color:var(--muted);opacity:1;}'
++ '.cxr button:disabled{opacity:.55;cursor:not-allowed;}'
++ '.cxr button:focus-visible,.cxr input:focus-visible,.cxr select:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}';
 
+function cxrDarkDefault() {
+  if (typeof window.__cxr_themeDark === 'boolean') return window.__cxr_themeDark;
+  try { var v = localStorage.getItem('__CEIR_THEME_DARK__'); if (v != null) return v === '1'; } catch (e) {}
+  return true;
+}
+window.__cxr_isDark = function () { var r = document.getElementById('cxr-root'); return r ? r.classList.contains('cxr-dark') : cxrDarkDefault(); };
+window.__cxr_setTheme = function (dark) {
+  window.__cxr_themeDark = !!dark;
+  try { localStorage.setItem('__CEIR_THEME_DARK__', dark ? '1' : '0'); } catch (e) {}
+  var r = document.getElementById('cxr-root');
+  if (r) r.classList.toggle('cxr-dark', !!dark);
+};
 function ensureOverlay() {
   var root = document.getElementById('cxr-root');
-  if (root) return root;
+  if (root) { root.classList.toggle('cxr-dark', cxrDarkDefault()); return root; }
   var st = document.createElement('style');
   st.textContent = CSS;
   document.head.appendChild(st);
   root = document.createElement('div');
   root.id = 'cxr-root';
-  root.className = 'cxr';
+  root.className = 'cxr' + (cxrDarkDefault() ? ' cxr-dark' : '');
   root.innerHTML = '<div class="cxr-in" id="cxr-in"></div>';
   document.body.appendChild(root);
   try {
@@ -708,11 +727,11 @@ function showLoading(msg) {
   setHtml(headerHtml('secure check')
     + '<div class="cxr-card">'
     + '<div style="display:flex;gap:10px">'
-    + '<div id="cxr-chip-clear" style="flex:1;background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:11px;text-align:center;font-size:13px;font-weight:800;color:#92400E">Clearance \u1005\u1010\u1004\u103a\u1014\u1031</div>'
-    + '<div id="cxr-chip-ts" style="flex:1;background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:11px;text-align:center;font-size:13px;font-weight:800;color:#92400E">Turnstile \u1005\u1010\u1004\u103a\u1014\u1031</div></div>'
-    + '<div style="margin-top:14px;border:1.5px dashed #F59E0B;background:#FFFBEB;border-radius:16px;padding:18px;text-align:center">'
-    + '<div style="font-weight:700;font-size:15px;color:#0B1220">Verify you are human</div>'
-    + '<div style="font-size:11px;color:#94A3B8;margin:3px 0 10px">Cloudflare Turnstile \u2014 manual \u101c\u102d\u102f\u101b\u1004\u103a \u1012\u102e\u1019\u103e\u102c\u1015\u1032 \u1014\u103e\u102d\u1015\u103a</div>'
+    + '<div id="cxr-chip-clear" style="flex:1;background:var(--chip-bg);border:1px solid var(--chip-border);border-radius:14px;padding:11px;text-align:center;font-size:13px;font-weight:800;color:var(--chip-text)">Clearance \u1005\u1010\u1004\u103a\u1014\u1031</div>'
+    + '<div id="cxr-chip-ts" style="flex:1;background:var(--chip-bg);border:1px solid var(--chip-border);border-radius:14px;padding:11px;text-align:center;font-size:13px;font-weight:800;color:var(--chip-text)">Turnstile \u1005\u1010\u1004\u103a\u1014\u1031</div></div>'
+    + '<div style="margin-top:14px;border:1.5px dashed #F59E0B;background:var(--verify-bg);border-radius:16px;padding:18px;text-align:center">'
+    + '<div style="font-weight:700;font-size:15px;color:var(--verify-text)">Verify you are human</div>'
+    + '<div style="font-size:11px;color:var(--verify-sub);margin:3px 0 10px">Cloudflare Turnstile \u2014 manual \u101c\u102d\u102f\u101b\u1004\u103a \u1012\u102e\u1019\u103e\u102c\u1015\u1032 \u1014\u103e\u102d\u1015\u103a</div>'
     + '<div id="cxr-ts-slot"></div></div>'
     + '<div class="cxr-load" style="padding:18px"><div class="cxr-spin"></div><div id="cxr-loadmsg">' + esc(msg || 'Checking...') + '</div></div>'
     + '</div>');
@@ -748,11 +767,7 @@ window.__cxr_copyDiag = function (btn) {
 };
 window.__cxr_back = function () { try { Android.goBack(); } catch (e) {} };
 window.__cxr_retry = function () { try { Android.retryCheck(); } catch (e) {} };
-function buttonsHtml() {
-  return '<div class="cxr-row2">'
-    + '<button class="cxr-btn cxr-bd" onclick="__cxr_back()">← Back</button>'
-    + '</div>';
-}
+function buttonsHtml() { return ''; }
 
 function creditHtml() { return ''; } // footer credit removed (phone 2026-12-22); header gold kept
 
@@ -763,7 +778,7 @@ function deviceCardHtml(info, brand, model) {
   return '<div class="cxr-card"><h3>📱 Device</h3>'
     + row('Manufacturer', info.gsmaManufacturer)
     + row('Brand', brand)
-    + '<div class="cxr-kv"><span class="k">Model</span><span class="v" style="color:#B8860B;font-weight:800">' + esc(model || '—') + '</span></div>'
+    + '<div class="cxr-kv"><span class="k">Model</span><span class="v" style="color:var(--gold);font-weight:800">' + esc(model || '—') + '</span></div>'
     + row('Allocation date', info.gsmaAllocationDate)
     + row('Operating system', info.gsmaOperatingSystem)
     + row('Device type', info.gsmaDeviceType)
@@ -794,10 +809,10 @@ function renderPaid(list) {
   var cols = list.map(function (r, i) { return statusColHtml(r, i, false); }).join('');
   setHtml(headerHtml('check result')
     + '<div class="cxr-card cxr-paid"><div class="t">✅ Paid — Done</div>'
-    + '<div style="font-size:15px"><span style="color:#64748B;font-size:13px;font-weight:600">Brand</span> '
-    + '<span style="color:#2456D6;font-weight:800">' + esc(b) + '</span>'
-    + '&nbsp;&nbsp;<span style="color:#64748B;font-size:13px;font-weight:600">Model</span> '
-    + '<span style="color:#2456D6;font-weight:800">' + esc(m) + '</span></div></div>'
+    + '<div style="font-size:15px"><span style="color:var(--muted);font-size:13px;font-weight:600">Brand</span> '
+    + '<span style="color:var(--accent);font-weight:800">' + esc(b) + '</span>'
+    + '&nbsp;&nbsp;<span style="color:var(--muted);font-size:13px;font-weight:600">Model</span> '
+    + '<span style="color:var(--accent);font-weight:800">' + esc(m) + '</span></div></div>'
     + '<div class="cxr-card">' + statusHeadHtml(list) + '<div class="cxr-grid2">' + cols + '</div></div>'
     + buttonsHtml() + creditHtml());
 }
@@ -951,12 +966,12 @@ function buildResultJson(list, info, brand, model) {
 //  applicant id/requestId source, IRD final user payment page step.
 var __cxr_state = null;
 function fieldHtml(id, label, type, val) {
-  return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">' + esc(label) + '</div>'
-    + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" style="width:100%;box-sizing:border-box;height:46px;padding:0 12px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px"></div>';
+  return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">' + esc(label) + '</div>'
+    + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" style="width:100%;box-sizing:border-box;height:46px;padding:0 12px;border:1px solid var(--border2);border-radius:12px;font-size:15px"></div>';
 }
 function selectHtml(id, label) {
-  return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">' + esc(label) + '</div>'
-    + '<select id="' + id + '" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff"><option value="">Loading...</option></select></div>';
+  return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">' + esc(label) + '</div>'
+    + '<select id="' + id + '" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--border2);border-radius:12px;font-size:15px;background:var(--input-bg);color:var(--text)"><option value="">Loading...</option></select></div>';
 }
 function fillSelect(id, items, valKey, labelKeys) {
   var el = document.getElementById(id); if (!el) return;
@@ -980,8 +995,8 @@ var NID_STATES = ['၁','၂','၃','၄','၅','၆','၇','၈','၉','၁၀'
 var NID_TOWNSHIPS = {"၁": ["ဗမန", "ဒဖယ", "ဟပန", "ကမန", "ကမတ", "ကပတ", "ခဘဒ", "ခလဖ", "ခဖန", "လဂန", "မကန", "မကတ", "မခဘ", "မလန", "မမန", "မညန", "မစန", "နမန", "ပနဒ", "ပတအ", "ပဝန", "ဖကန", "ဆဘန", "ဆဒန", "ဆလန", "ဆပဘ", "တနန", "ဝမန", "ရဗယ", "ရကန", "အဂယ", "ဆဘတ"], "၂": ["ဘလခ", "ဒမဆ", "လကန", "မစန", "ဖဆန", "ဖရဆ", "ရတန", "ရသန"], "၃": ["ဘအန", "ဘဂလ", "ဘကလ", "ဘသဆ", "ကဒန", "ကကရ", "ကမမ", "ကဆက", "လဘန", "လသန", "မဝတ", "ပကန", "ဖအန", "ဖပန", "စကလ", "သတက", "သတန", "ဝလမ", "ရရသ"], "၄": ["ဟခန", "ထတလ", "ကခန", "ကပလ", "မတန", "မတပ", "ပလဝ", "ဖလန", "ဆမန", "တတန", "တဇန", "ရခဒ", "ရဇန"], "၅": ["အတန", "အရတ", "ဗမန", "ဘတလ", "ဒဟန", "ဒပယ", "ဟမလ", "ဆမရ", "ထခန", "ထပခ", "ကဘလ", "ကလထ", "ကလန", "ကလတ", "ကလဝ", "ကမန", "ကနန", "ကသန", "ခဥန", "ခဥတ", "ခပန", "ခတန", "လဟန", "လရန", "မကန", "မလန", "မမန", "မမတ", "မပလ", "မသန", "မရန", "နယန", "ငဇန", "ပလဘ", "ပလန", "ပဆန", "ဖပန", "စကန", "ဆလက", "တမန", "တဆန", "ဝလန", "ဝသန", "ရဘန", "ယမပ", "ရဥန", "ရသက"], "၆": ["ဘပန", "ထဝန", "ကလအ", "ကစန", "ကသန", "ကရရ", "ခမက", "လလန", "မအန", "မအရ", "မမန", "မတန", "ငရက", "ပကမ", "ပလန", "ပလတ", "တနသ", "တသရ", "သရခ", "ရဖန"], "၇": ["အဖန", "အတန", "ဒဥန", "ထတပ", "ကကန", "ကပက", "ကတခ", "ကတတ", "ကဝန", "လပတ", "မဒန", "မလန", "မညန", "နတလ", "ညလပ", "ပခန", "ပခတ", "ပမန", "ပနက", "ပတလ", "ပတန", "ပတဆ", "ပတတ", "ဖမန", "တငန", "သကန", "သနပ", "သဆန", "သဝတ", "ဝမန", "ရကန", "ရတန", "ရတရ", "ဇကန"], "၈": ["အလန", "ဂဂန", "ထလန", "ကထန", "ကမန", "ခမန", "မဘန", "မထန", "မကန", "မလန", "မမန", "မတန", "မသန", "နမန", "ငဖန", "ပခက", "ပမန", "ပဖန", "စကန", "စလန", "ဆမန", "ဆပဝ", "ဆဖန", "စတရ", "တတက", "သရန", "ရမန", "ရနခ", "ရစက"], "၉": ["အမရ", "အမဇ", "ဥတသ", "ဒခသ", "ကမန", "ကပတ", "ကဆန", "ခအဇ", "ခမစ", "လဝန", "မဟမ", "မထလ", "မကန", "မခန", "မလန", "မမန", "မနမ", "မနတ", "မတရ", "မသန", "မရမ", "မရတ", "နထက", "ငသရ", "ငဇန", "ညဥန", "ပဘန", "ပဗသ", "ပကခ", "ပမန", "ပဥလ", "ပသက", "စကန", "စကတ", "တကန", "တကတ", "တတဥ", "တသန", "သပက", "သစန", "ဝတန", "ရကန", "ရမသ", "ဇဗသ", "ဇယသ"], "၁၀": ["ဘလန", "ကထန", "ကခမ", "ကမရ", "ခဆန", "ခဇန", "လမန", "မဒန", "မလမ", "ပမန", "သထန", "သဖရ", "ရမန"], "၁၁": ["အမန", "ဘသတ", "ဂမန", "ကဖန", "ကတလ", "ကတန", "မအန", "မအတ", "မဥန", "မပန", "မပတ", "ပတန", "ပဏတ", "ပနတ", "စတန", "တကန", "တပဝ", "သတန", "ရဗန", "ရသတ", "မတန", "ပဏက"], "၁၂": ["အလန", "အစန", "ဗဟန", "ဗတထ", "ဒဂမ", "ဒဂန", "ဒဂဆ", "ဒဂတ", "ဒဂရ", "ဒလန", "ဒပန", "ထတပ", "ကကက", "ကခက", "ကမန", "ကမတ", "ကမရ", "ကတန", "ကတတ", "ခရန", "လကန", "လမန", "လမတ", "လသန", "လသယ", "မဘန", "မဂဒ", "မဂတ", "မရက", "ဥကမ", "ဥကတ", "ပဘတ", "ပဇတ", "ဆကခ", "ဆကန", "စခန", "တကန", "တမန", "တတထ", "တတန", "သဃက", "သကတ", "သခန", "သလန", "ရကန", "ရပသ", "လယရ", "လယန"], "၁၃": ["အပန", "အတန", "အသယ", "ဟဟန", "ဟမန", "ဟပန", "ဟပတ", "ကဟန", "ကကန", "ကခန", "ကလဒ", "ကလထ", "ကလန", "ကလတ", "ကမန", "ကတလ", "ကတန", "ကတတ", "ကသန", "ခလန", "ခရဟ", "လကန", "လခန", "လခတ", "လလန", "လရန", "မဘန", "မဟရ", "မထန", "မထတ", "မကန", "မကတ", "မခန", "မခတ", "မလန", "မလတ", "မမထ", "မမန", "မမတ", "မနန", "မငန", "မပန", "မပတ", "မဖန", "မဖတ", "မယတ", "မဆန", "မစတ", "မဆတ", "မတန", "မတတ", "မယထ", "မယန", "မရန", "မရတ", "နဆန", "နခန", "နခတ", "နမတ", "နဖန", "နစန", "နတရ", "ညရန", "ပလန", "ပလတ", "ပပက", "ပဆန", "ပဆတ", "ပတယ", "ပဝန", "ဖခန", "ဆဆန", "တကန", "တခလ", "တလန", "တမည", "တတန", "တယန", "သနန", "သပန", "ရငန", "ရညန", "ရစန", "ပယန"], "၁၄": ["အဂပ", "အမန", "အမတ", "ဘကလ", "ဒဒရ", "ဓနဖ", "ဟကက", "ဟသတ", "ကကထ", "ကကန", "ကခန", "ကလန", "ကပန", "လမန", "လပတ", "မအန", "မအပ", "မမက", "မမန", "ငပတ", "ငဆန", "ငသခ", "ငရက", "ညတန", "ပစလ", "ပတန", "ပသအ", "ပသန", "ပသရ", "ဖပန", "သပန", "ဝခမ", "ရကန", "ရသယ", "ဇလန"]};
 var NID_CITIZENSHIP = [{display:'နိုင်',code:'N'},{display:'ဧည့်',code:'AC'},{display:'ပြု',code:'NC'},{display:'စ',code:'V'}];
 function nidSelectHtml(id, label) {
-  return '<div><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px;white-space:nowrap;text-align:center">' + esc(label) + '</div>'
-    + '<select id="' + id + '" style="width:100%;height:46px;box-sizing:border-box;padding:0 2px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff;text-align:center;text-align-last:center"></select></div>';
+  return '<div><div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;white-space:nowrap;text-align:center">' + esc(label) + '</div>'
+    + '<select id="' + id + '" style="width:100%;height:46px;box-sizing:border-box;padding:0 2px;border:1px solid var(--border2);border-radius:12px;font-size:15px;background:var(--input-bg);color:var(--text);text-align:center;text-align-last:center"></select></div>';
 }
 function fillNidTownships(state, restore) {
   var el = document.getElementById('f-nidTownship'); if (!el) return;
@@ -1050,9 +1065,9 @@ function profileRowHtml() {
   var opts = __profiles.list.map(function (pr, i) {
     return '<option value="' + i + '"' + (i === __profiles.active ? ' selected' : '') + '>' + esc(pr.name) + '</option>';
   }).join('');
-  function btn(label, fn) { return '<button style="flex:0 0 auto;padding:6px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px;background:#fff;text-align:center" onclick="' + fn + '">' + label + '</button>'; }
+  function btn(label, fn) { return '<button style="flex:0 0 auto;padding:6px 9px;border:1.5px solid var(--border2);border-radius:8px;font-size:14px;background:var(--input-bg);color:var(--text);text-align:center" onclick="' + fn + '">' + label + '</button>'; }
   return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px">'
-    + '<select id="cxr-profile-sel" onchange="__cxr_profileSelect(this.value)" style="flex:1;min-width:0;padding:9px 8px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:14px;background:#f8fafc">' + opts + '</select>'
+    + '<select id="cxr-profile-sel" onchange="__cxr_profileSelect(this.value)" style="flex:1;min-width:0;padding:9px 8px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;background:var(--input-bg2);color:var(--text)">' + opts + '</select>'
     + btn('+', '__cxr_profileAdd()') + btn('✎', '__cxr_profileRename()') + btn('🗑', '__cxr_profileDel()')
     + btn('📤', '__cxr_profileExport()') + btn('📥', '__cxr_profileImport()')
     + '<input id="cxr-profile-file" type="file" accept="application/json,.json" style="display:none" onchange="__cxr_profileImportFile(this)">'
@@ -1063,20 +1078,20 @@ function __cxr_profileDialog(title, initial, okLabel, onOk) {
   var wrap = document.createElement('div'); wrap.id = 'cxr-profile-dialog';
   wrap.setAttribute('style', 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box');
   var sheet = document.createElement('div');
-  sheet.setAttribute('style', 'background:#fff;border-radius:24px;padding:22px;width:100%;max-width:420px;box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,.25)');
+  sheet.setAttribute('style', 'background:var(--input-bg);border-radius:24px;padding:22px;width:100%;max-width:420px;box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,.25)');
   var h = document.createElement('div'); h.textContent = title;
-  h.setAttribute('style', 'font-size:16px;font-weight:600;color:#111;margin-bottom:14px');
+  h.setAttribute('style', 'font-size:16px;font-weight:600;color:var(--text);margin-bottom:14px');
   sheet.appendChild(h);
   var input = null;
   if (initial != null) {
     input = document.createElement('input'); input.type = 'text'; input.value = initial;
-    input.setAttribute('style', 'width:100%;box-sizing:border-box;border:1.5px solid #cbd5e1;border-radius:12px;padding:11px 12px;font-size:15px;color:#111');
+    input.setAttribute('style', 'width:100%;box-sizing:border-box;border:1.5px solid var(--border2);border-radius:12px;padding:11px 12px;font-size:15px;color:var(--text)');
     sheet.appendChild(input);
   }
   var row = document.createElement('div');
   row.setAttribute('style', 'display:flex;justify-content:flex-end;gap:10px;margin-top:18px');
   var cancel = document.createElement('button'); cancel.textContent = 'Cancel';
-  cancel.setAttribute('style', 'background:#f1f5f9;border:0;border-radius:999px;padding:9px 18px;font-size:14px');
+  cancel.setAttribute('style', 'background:var(--cancel-bg);color:var(--text);border:0;border-radius:999px;padding:9px 18px;font-size:14px');
   cancel.onclick = function () { wrap.remove(); };
   var ok = document.createElement('button'); ok.textContent = okLabel || 'OK';
   ok.setAttribute('style', 'background:#2563eb;color:#fff;border:0;border-radius:999px;padding:9px 22px;font-size:14px;font-weight:600');
@@ -1305,10 +1320,10 @@ window.__cxr_evidencePick = function (key, input) {
   });
 };
 function evidenceFieldHtml(key, label) {
-  return '<div style="border:1px solid #CBD5E1;border-radius:14px;padding:12px;margin-bottom:10px;background:#F8FAFC">'
+  return '<div style="border:1px solid var(--border2);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--ev-bg)">'
     + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">' + esc(label) + '</div>'
     + '<input type="file" accept="image/*" onchange="__cxr_evidencePick(\'' + key + '\',this)" style="font-size:13px">'
-    + '<div id="ev-st-' + key + '" style="font-size:12px;color:#64748B;margin-top:6px">No file chosen</div></div>';
+    + '<div id="ev-st-' + key + '" style="font-size:12px;color:var(--muted);margin-top:6px">No file chosen</div></div>';
 }
 function uploadEvidences(hash) {
   var ORDER = ['imeiScreenshot', 'nrcFront', 'nrcBack'];
@@ -1359,16 +1374,16 @@ window.__cxr_register = function (btn) {
     // Register card: Cloudflare Turnstile widget stays VISIBLE at card top, never hidden/closed.
     + '<div class="cxr-card"><h3>📝 Register</h3>'
     + '<div id="cxr-ts-slot"></div></div>'
-    + '<div class="cxr-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">4</span> National ID</h3>'
+    + '<div class="cxr-card"><h3><span style="background:var(--num-bg);color:var(--num-text);border-radius:50%;padding:2px 9px">4</span> National ID</h3>'
     + '<div style="display:flex;gap:6px;align-items:flex-end"><div style="flex:0 0 58px">' + nidSelectHtml('f-nidState', 'State/Div.') + '</div>'
     + '<div style="flex:0 0 84px">' + nidSelectHtml('f-nidTownship', 'Township') + '</div>'
     + '<div style="flex:0 0 68px">' + nidSelectHtml('f-nidCitizenship', 'Citizenship') + '</div>'
-    + '<div style="flex:1;min-width:104px;padding-right:10px;box-sizing:border-box"><div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px;white-space:nowrap;text-align:center">Register No</div>'
-    + '<input id="f-nidRegNo" type="text" inputmode="numeric" style="width:100%;box-sizing:border-box;height:46px;padding:0 8px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;text-align:center"></div></div>'
+    + '<div style="flex:1;min-width:104px;padding-right:10px;box-sizing:border-box"><div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;white-space:nowrap;text-align:center">Register No</div>'
+    + '<input id="f-nidRegNo" type="text" inputmode="numeric" style="width:100%;box-sizing:border-box;height:46px;padding:0 8px;border:1px solid var(--border2);border-radius:12px;font-size:15px;text-align:center"></div></div>'
     + '<input id="f-nationalId" type="hidden"></div>'
-    + '<div class="cxr-card"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">5</span> Personal Info</h3>'
+    + '<div class="cxr-card"><h3><span style="background:var(--num-bg);color:var(--num-text);border-radius:50%;padding:2px 9px">5</span> Personal Info</h3>'
     + fieldHtml('f-fullName', 'Full Name *')
-    + '<div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">Birthday</div>'
+    + '<div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">Birthday</div>'
     + '<div style="display:flex;gap:8px"><div style="flex:1">' + nidSelectHtml('f-birthDay', 'Day') + '</div>'
     + '<div style="flex:1.4">' + nidSelectHtml('f-birthMonth', 'Month') + '</div>'
     + '<div style="flex:1">' + fieldHtml('f-birthYear', 'Year') + '</div></div>'
@@ -1380,12 +1395,12 @@ window.__cxr_register = function (btn) {
     + '<div style="flex:1">' + selectHtml('f-taxOffice', 'Tax Office') + '</div></div>'
     + '<div id="f-err"></div></div>'
     + (mixed
-      ? '<button id="cxr-evidences-btn" class="cxr-btn" style="background:#FDECEC;border:2px solid #B3261E;color:#7F1D1D" onclick="__cxr_submitRegister(this)">Evidences</button>'
-        + '<div class="cxr-card" id="cxr-evidence-card" style="display:none"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">6</span> Upload Evidences</h3>'
+      ? '<button id="cxr-evidences-btn" class="cxr-btn" style="background:var(--ev-btn-bg);border:2px solid #B3261E;color:var(--ev-btn-text)" onclick="__cxr_submitRegister(this)">Evidences</button>'
+        + '<div class="cxr-card" id="cxr-evidence-card" style="display:none"><h3><span style="background:var(--num-bg);color:var(--num-text);border-radius:50%;padding:2px 9px">6</span> Upload Evidences</h3>'
         + evidenceFieldHtml('imeiScreenshot', '*#06# screenshot')
         + evidenceFieldHtml('nrcFront', 'NRC - Front')
         + evidenceFieldHtml('nrcBack', 'NRC - Back')
-        + '<div style="font-size:12px;color:#64748B">Each file max 500KB (auto compress)</div>'
+        + '<div style="font-size:12px;color:var(--muted)">Each file max 500KB (auto compress)</div>'
         + '<div id="ev-err"></div>'
         + '<button id="cxr-confirm-btn" class="cxr-btn" style="background:#16A34A;color:#fff" disabled onclick="__cxr_confirmUpload(this)">Confirm &amp; Submit</button></div>'
       : '<button id="cxr-confirm-btn" class="cxr-btn cxr-bp" onclick="__cxr_submitRegister(this)">Register &amp; Calculate</button>')
@@ -1555,11 +1570,11 @@ window.__cxr_confirmUpload = function (btn) {
 function renderDone() {
   var did = __cxr_state.declarationId || '';
   setHtml(headerHtml('done')
-    + '<div class="cxr-card"><div style="font-size:18px;font-weight:800;color:#111827;margin-bottom:10px">✅ Application completed</div>'
-    + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:15px;font-weight:800;color:#1e3a8a;font-family:monospace;letter-spacing:.5px">' + esc(did) + '</span>'
+    + '<div class="cxr-card"><div style="font-size:18px;font-weight:800;color:var(--text);margin-bottom:10px">✅ Application completed</div>'
+    + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:15px;font-weight:800;color:var(--done-blue);font-family:monospace;letter-spacing:.5px">' + esc(did) + '</span>'
     + '<button class="cxr-copy" onclick="__cxr_copyDecl(this)">📋 Copy</button></div>'
-    + '<div style="font-size:12px;color:#b91c1c;font-weight:700;margin-top:8px">Keep your Application ID: ' + esc(did) + '</div>'
-    + '<div style="font-size:14px;font-weight:700;color:#1e3a8a;margin-top:10px;line-height:1.7">Wait for your application to be approved by the responsible public officer. IMEIs will be register free of charge.</div>'
+    + '<div style="font-size:12px;color:var(--done-red);font-weight:700;margin-top:8px">Keep your Application ID: ' + esc(did) + '</div>'
+    + '<div style="font-size:14px;font-weight:700;color:var(--done-blue);margin-top:10px;line-height:1.7">Wait for your application to be approved by the responsible public officer. IMEIs will be register free of charge.</div>'
     + '<div style="font-size:14px;margin-top:12px;line-height:1.8">မင်းရဲ့ ID ကို copy ကူးပြီး သိမ်းထားပါ<br>နောက်တစ်ခါ ID နဲ့ စစ်ရင် မြန်ပါတယ်<br>ဘယ်တော့ အောင်မြင်မလဲဆိုတာကတော့<br>CEIR က ဝန်ထမ်းတွေ အလုပ်လုပ်တဲ့တနေ့<br>လိုင်းပြန်ပွင့်ပါမယ်</div>'
     + '<div id="cxr-ts-slot"></div>'
     + '<button class="cxr-btn cxr-bp" onclick="__cxr_back()">Confirm</button></div>'
@@ -1579,11 +1594,11 @@ function renderDeclaration(reg) {
   savePaystate();
   lsSet('__CEIR_V108_RESUME_INTENT__', JSON.stringify({ step: 'pay', at: Date.now() }));
   setHtml(headerHtml('declaration')
-    + '<div class="cxr-card" style="background:#E8FAEE;border:2px solid #A7F3D0">'
+    + '<div class="cxr-card" style="background:var(--pay-bg);border:2px solid var(--pay-border)">'
     + '<h3>💳 Declaration / Pay</h3>'
-    + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:17px;color:#475569">' + esc(did) + '</span>'
-    + '<button class="cxr-copy" style="background:#fff;border:2px solid #A7F3D0;color:#16A34A;padding:8px 18px;border-radius:12px" onclick="__cxr_copyDecl(this)">📋 Copy</button></div>'
-    + '<div style="font-size:40px;font-weight:800;color:#16A34A;margin:14px 0">' + esc(amt) + ' ' + esc(cur) + '</div>'
+    + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:17px;color:var(--decl-id)">' + esc(did) + '</span>'
+    + '<button class="cxr-copy" style="background:var(--input-bg);border:2px solid var(--pay-border);color:var(--amount);padding:8px 18px;border-radius:12px" onclick="__cxr_copyDecl(this)">📋 Copy</button></div>'
+    + '<div style="font-size:40px;font-weight:800;color:var(--amount);margin:14px 0">' + esc(amt) + ' ' + esc(cur) + '</div>'
     + '<div id="cxr-ts-slot"></div>'
     + '<div id="pay-err"></div>'
     + '<button id="cxr-pay-btn" class="cxr-btn" style="background:#16A34A;color:#fff;font-size:17px" onclick="__cxr_pay(this)">Pay ' + esc(amt) + ' ' + esc(cur) + ' →</button>'

@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- CEIR PANEL clean light UI: original site never shown, log hidden by default. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@drawable/bg_panel_gradient">
+    android:background="#0A0A0B">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -28,29 +30,40 @@
                 android:orientation="vertical"
                 android:layout_marginStart="10dp">
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/headerTitle"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:maxLines="1"
                     android:text="CEIR Pro"
                     android:textSize="19sp"
                     android:textStyle="bold"
-                    android:textColor="#0B1220" />
+                    android:textColor="#F5F5F4" />
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/headerSub"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="10sp"
+                    app:autoSizeMaxTextSize="12sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:text="Developed by ဖီးနစ် (ထူးကြီး)"
                     android:textSize="12sp"
-                    android:textColor="#B8860B" />
+                    android:textColor="#FFC400" />
             </LinearLayout>
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_ready_pill"
-                android:paddingHorizontal="11dp"
-                android:paddingVertical="5dp"
-                android:text="● READY"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:textColor="#137333" />
+                android:id="@+id/themeToggle"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_theme_toggle"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="☀"
+                android:textSize="19sp"
+                android:textColor="#000000"
+                android:contentDescription="Theme" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
@@ -64,11 +77,11 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:padding="11dp"
-                android:background="#FFFBEB"
+                android:background="#1A1608"
                 android:text="Clearance စောင့်နေ"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="#92400E" />
+                android:textColor="#FFC400" />
             <TextView
                 android:id="@+id/chipTurnstile"
                 android:layout_width="0dp"
@@ -77,11 +90,11 @@
                 android:layout_marginStart="10dp"
                 android:gravity="center"
                 android:padding="11dp"
-                android:background="#FFFBEB"
+                android:background="#1A1608"
                 android:text="Turnstile စောင့်နေ"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="#92400E" />
+                android:textColor="#FFC400" />
         </LinearLayout>
     </LinearLayout>
 
@@ -100,7 +113,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:gravity="center"
-            android:background="#EEF1F6"
+            android:background="#0A0A0B"
             android:padding="32dp">
             <TextView
                 android:id="@+id/loadingText"
@@ -108,7 +121,7 @@
                 android:layout_height="wrap_content"
                 android:text="Loading..."
                 android:textSize="14sp"
-                android:textColor="#64748B"
+                android:textColor="#A1A1AA"
                 android:layout_marginBottom="16dp" />
             <LinearLayout
                 android:id="@+id/loadingBarContainer"
@@ -123,7 +136,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:gravity="center"
-            android:background="#EEF1F6"
+            android:background="#0A0A0B"
             android:padding="32dp"
             android:visibility="gone">
             <TextView
@@ -132,7 +145,7 @@
                 android:layout_height="wrap_content"
                 android:text="Error"
                 android:textSize="13sp"
-                android:textColor="#B3261E"
+                android:textColor="#F87171"
                 android:gravity="center"
                 android:layout_marginBottom="20dp" />
             <Button
@@ -140,17 +153,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="↻ ပြန်စမ်း (Retry)"
-                android:textColor="#FFFFFF"
+                android:textColor="#000000"
                 android:background="@drawable/bg_btn_accent"
-                android:stateListAnimator="@null" />
-            <Button
-                android:id="@+id/errorBackBtn"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="← Back"
-                android:textColor="#64748B"
-                android:background="@drawable/bg_btn_ghost"
                 android:stateListAnimator="@null" />
         </LinearLayout>
     </FrameLayout>

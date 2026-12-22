@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var loadingBarContainer: LinearLayout
     private lateinit var errorPanel: LinearLayout
     private lateinit var errorText: TextView
-    private lateinit var errorBackBtn: Button
+    private var themeDark: Boolean = true
 
     private val CEIR_URL = "https://ceir.gov.mm/pay-tax"
 
@@ -159,6 +159,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         try {
             setContentView(R.layout.activity_main)
+            themeDark = getSharedPreferences("ceir_theme", MODE_PRIVATE).getBoolean("dark", true)
+            findViewById<TextView>(R.id.themeToggle).setOnClickListener {
+                themeDark = !themeDark
+                getSharedPreferences("ceir_theme", MODE_PRIVATE).edit().putBoolean("dark", themeDark).apply()
+                applyTheme()
+                try { webView.evaluateJavascript("window.__cxr_themeDark=" + themeDark + ";if(window.__cxr_setTheme)window.__cxr_setTheme(" + themeDark + ");", null) } catch (e: Exception) {}
+            }
 
             pendingImei1 = intent.getStringExtra("imei1")
             pendingImei2 = intent.getStringExtra("imei2")
@@ -198,7 +205,7 @@ class MainActivity : AppCompatActivity() {
             loadingBarContainer = findViewById(R.id.loadingBarContainer)
             errorPanel = findViewById(R.id.errorPanel)
             errorText = findViewById(R.id.errorText)
-            errorBackBtn = findViewById(R.id.errorBackBtn)
+            applyTheme()
 
             loadingPanel.visibility = View.VISIBLE
             errorPanel.visibility = View.GONE
@@ -394,7 +401,6 @@ class MainActivity : AppCompatActivity() {
             // Fix E: preload tac.json natively in the background (parallel with page load)
             preloadTac()
 
-            errorBackBtn.setOnClickListener { goBackToScanner() }
             findViewById<Button>(R.id.errorRetryBtn).setOnClickListener { WebAppInterface().retryCheck() }
 
             scheduleSync()
@@ -545,6 +551,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun applyTheme() {
+        val dark = themeDark
+        fun c(darkColor: Int, lightColor: Int) = if (dark) darkColor else lightColor
+        findViewById<View>(R.id.rootLayout).setBackgroundColor(c(0xFF0A0A0B.toInt(), 0xFFF4F7FD.toInt()))
+        findViewById<TextView>(R.id.headerTitle).setTextColor(c(0xFFF5F5F4.toInt(), 0xFF0B1220.toInt()))
+        findViewById<TextView>(R.id.headerSub).setTextColor(c(0xFFFFC400.toInt(), 0xFFB8860B.toInt()))
+        val toggle = findViewById<TextView>(R.id.themeToggle)
+        toggle.text = if (dark) "\u2600" else "\u263E"
+        toggle.setTextColor(0xFF000000.toInt())
+        for (id in listOf(R.id.chipClearance, R.id.chipTurnstile)) {
+            val chip = findViewById<TextView>(id)
+            chip.setBackgroundColor(c(0xFF1A1608.toInt(), 0xFFFFFBEB.toInt()))
+            chip.setTextColor(c(0xFFFFC400.toInt(), 0xFF92400E.toInt()))
+        }
+        loadingPanel.setBackgroundColor(c(0xFF0A0A0B.toInt(), 0xFFEEF1F6.toInt()))
+        loadingText.setTextColor(c(0xFFA1A1AA.toInt(), 0xFF64748B.toInt()))
+        errorPanel.setBackgroundColor(c(0xFF0A0A0B.toInt(), 0xFFEEF1F6.toInt()))
+        errorText.setTextColor(c(0xFFF87171.toInt(), 0xFFB3261E.toInt()))
+        findViewById<Button>(R.id.errorRetryBtn).setTextColor(0xFF000000.toInt())
+        try { webView.setBackgroundColor(c(0xFF0A0A0B.toInt(), 0xFFF4F7FD.toInt())) } catch (e: Exception) {}
+    }
+
     private fun setupLoadingBar() {
         loadingBarContainer.removeAllViews()
         loadingSegments.clear()
@@ -562,7 +590,7 @@ class MainActivity : AppCompatActivity() {
     private fun makeSegmentDrawable(filled: Boolean): GradientDrawable {
         return GradientDrawable().apply {
             cornerRadius = 4f
-            setColor(if (filled) 0xFFFFC400.toInt() else 0xFF1E293B.toInt())
+            setColor(if (filled) 0xFFFFC400.toInt() else if (themeDark) 0xFF26262B.toInt() else 0xFFCBD5E1.toInt())
         }
     }
 
@@ -626,6 +654,7 @@ class MainActivity : AppCompatActivity() {
     private fun injectContentJs() {
         try {
             val js = assets.open("content.js").bufferedReader().use { it.readText() }
+            webView.evaluateJavascript("window.__cxr_themeDark=" + themeDark + ";", null)
             webView.evaluateJavascript(js, null)
             Log.d("CEIR", "content.js injected")
         } catch (e: Exception) {
