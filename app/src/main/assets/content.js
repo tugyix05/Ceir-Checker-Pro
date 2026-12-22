@@ -35,7 +35,17 @@ var TS_ACTIONS = {
   'VerifyNonInteractive': 'verify-device',
   'IMEI/Verify': 'verify-imei',
   'personal-device-info': 'device-data',
-  'same-device': 'same-device'
+  'same-device': 'same-device',
+  'RegistrationRequest': 'register-request',
+  'phub/payment-check-result': 'payment-result',
+  'phub/payment': 'payment-hub',
+  'request/applicant': 'applicant',
+  'imei-unpaid-request': 'check-unpaid',
+  'backoffice/tax-region': 'tax-office-state-list',
+  'backoffice/tax-office': 'tax-office-list',
+  'Filters/township': 'township-list',
+  'Filters/document-type': 'document-type-list',
+  'declaration-file': 'update-evidence'
 };
 function actionForEndpoint(path) {
   // longest key wins: 'VerifyNonInteractive' must beat 'IMEI/Verify' on the VNI path
@@ -746,10 +756,12 @@ function renderPaid(list) {
 }
 
 function renderUnpaid(list, info, brand, model) {
+  __cxr_state = { list: list, info: info, imeis: list.map(function (r) { return r.IMEI || ''; }).filter(Boolean) };
   var cols = list.map(function (r, i) { return statusColHtml(r, i, true); }).join('');
   setHtml(headerHtml('check result')
     + deviceCardHtml(info, brand, model)
-    + '<div class="cxr-card">' + statusHeadHtml(list) + '<div class="cxr-grid2">' + cols + '</div></div>'
+    + '<div class="cxr-card">' + statusHeadHtml(list) + '<div class="cxr-grid2">' + cols + '</div>'
+    + '<button class="cxr-btn cxr-bp" onclick="__cxr_register()">📝 Register ဆက်လုပ်မယ်</button></div>'
     + buttonsHtml() + creditHtml());
 }
 
@@ -873,6 +885,202 @@ function buildResultJson(list, info, brand, model) {
       };
     })
   };
+}
+
+// ---------------- Register + Pay (Turnstile method, smali evidence 2026-12-22) ----------------
+// Pipeline exact from CeirApi smali/dex:
+//  registerImeis: POST /openapi/API/IMEI/RegistrationRequest?source=&altchaData=<token action register-request>
+//    body {imeisList:[{imeis:[..]}], applicant:{id,requestId,taxpayerType,isForeigner,tin,
+//    fullName,nationalId,birthday,phone,email,address,taxOfficeCode,taxOfficeDivision,
+//    regionCode,townshipCode,uin}} -> {HasError,ErrorMessage,Registry:{DeclarationID,DeclarationHash,basePriceSum,...}}
+//  lists: GET /backoffice/tax-region (action tax-office-state-list), /backoffice/tax-office?regionCode=
+//    (tax-office-list), /Filters/township?regionCode= (township-list), /Filters/document-type (document-type-list)
+//  submitPayment/submitToPhub: POST /openapi/API/phub/payment?declarationHash=&altchaData=<payment-hub>
+//    body applicant object -> HTML with hidden EncryptedPayload (or already PAID)
+//  submitToIrd: POST form EncryptedPayload -> onlinepayment.ird.gov.mm/transaction/ird/v2.0/request
+//    -> HTML processId/irdReferenceId/amount/type/tin_number (native bridge Android.nativeIrd)
+//  checkPaymentResult: GET /openapi/API/phub/payment-check-result?declarationHash=&altchaData=<payment-result>
+// UNKNOWN: sitekeys for new actions (fallback hooked/default), taxOfficeDivision value,
+//  applicant id/requestId source, IRD final user payment page step.
+var __cxr_state = null;
+function fieldHtml(id, label, type, val) {
+  return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">' + esc(label) + '</div>'
+    + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px"></div>';
+}
+function selectHtml(id, label) {
+  return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px">' + esc(label) + '</div>'
+    + '<select id="' + id + '" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #CBD5E1;border-radius:12px;font-size:15px;background:#fff"><option value="">Loading...</option></select></div>';
+}
+function fillSelect(id, items, valKey, labelKeys) {
+  var el = document.getElementById(id); if (!el) return;
+  el.innerHTML = '<option value="">— ရွေးပါ —</option>' + items.map(function (it) {
+    var lab = labelKeys.map(function (k) { return it[k]; }).filter(Boolean).join(' ');
+    return '<option value="' + esc(it[valKey] != null ? it[valKey] : '') + '">' + esc(lab || it[valKey] || '') + '</option>';
+  }).join('');
+}
+function listOf(j) {
+  if (Array.isArray(j)) return j;
+  if (j && Array.isArray(j.data)) return j.data;
+  if (j && Array.isArray(j.result)) return j.result;
+  return [];
+}
+window.__cxr_register = function () {
+  if (!__cxr_state) return;
+  mark('t_register_open', {});
+  setHtml(headerHtml('register')
+    + '<div class="cxr-card"><h3>📝 Register</h3>'
+    + '<div id="cxr-ts-slot"></div>'
+    + fieldHtml('f-fullName', 'Full name *')
+    + fieldHtml('f-nationalId', 'National ID *')
+    + fieldHtml('f-birthday', 'Birthday (YYYY-MM-DD) *')
+    + fieldHtml('f-phone', 'Phone *', 'tel')
+    + fieldHtml('f-email', 'Email', 'email')
+    + fieldHtml('f-address', 'Address *')
+    + fieldHtml('f-taxpayerType', 'Taxpayer type', 'text', 'LEGAL_INDIVIDUAL')
+    + '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:10px"><input id="f-isForeigner" type="checkbox"> Foreigner</label>'
+    + selectHtml('f-region', 'Region / Division *')
+    + selectHtml('f-taxOffice', 'Tax office *')
+    + selectHtml('f-township', 'Township')
+    + selectHtml('f-docType', 'Document type')
+    + '<div id="f-err"></div>'
+    + '<button class="cxr-btn cxr-bp" onclick="__cxr_submitRegister()">Register တင်မယ်</button>'
+    + '</div>' + buttonsHtml() + creditHtml());
+  apiJSON('GET', '/openapi/API/backoffice/tax-region', null).then(function (r) {
+    fillSelect('f-region', listOf(r.json), 'code', ['nameMm', 'nameEn', 'code']);
+  }).catch(function () { fillSelect('f-region', [], 'code', []); });
+  apiJSON('GET', '/openapi/API/Filters/document-type', null).then(function (r) {
+    fillSelect('f-docType', listOf(r.json), 'id', ['type', 'typeValue']);
+  }).catch(function () {});
+  var reg = document.getElementById('f-region');
+  reg.onchange = function () {
+    var code = reg.value; if (!code) return;
+    apiJSON('GET', '/openapi/API/backoffice/tax-office?regionCode=' + encodeURIComponent(code), null).then(function (r) {
+      fillSelect('f-taxOffice', listOf(r.json), 'officeCode', ['officeNameMm', 'officeNameEn', 'officeCode']);
+    }).catch(function () {});
+    apiJSON('GET', '/openapi/API/Filters/township?regionCode=' + encodeURIComponent(code), null).then(function (r) {
+      fillSelect('f-township', listOf(r.json), 'code', ['townshipMm', 'townshipEn', 'nameMm', 'nameEn', 'code']);
+    }).catch(function () {});
+  };
+};
+function formVal(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
+window.__cxr_submitRegister = function () {
+  var applicant = {
+    id: null, requestId: null,
+    taxpayerType: formVal('f-taxpayerType') || 'LEGAL_INDIVIDUAL',
+    isForeigner: !!(document.getElementById('f-isForeigner') || {}).checked,
+    tin: null,
+    fullName: formVal('f-fullName'), nationalId: formVal('f-nationalId'),
+    birthday: formVal('f-birthday'), phone: formVal('f-phone'),
+    email: formVal('f-email') || null, address: formVal('f-address'),
+    taxOfficeCode: formVal('f-taxOffice'), taxOfficeDivision: formVal('f-region'),
+    regionCode: formVal('f-region') || null, townshipCode: formVal('f-township') || null, uin: null
+  };
+  var errEl = document.getElementById('f-err');
+  if (!applicant.fullName || !applicant.nationalId || !applicant.birthday || !applicant.phone || !applicant.address || !applicant.taxOfficeCode) {
+    if (errEl) errEl.innerHTML = '<div class="cxr-err">* ပါတဲ့ အကွက်တွေ အကုန် ဖြည့်ပါ</div>';
+    return;
+  }
+  __cxr_state.applicant = applicant;
+  mark('t_register_submit', {});
+  showLoading('Register တင်နေ...');
+  var body = { imeisList: [{ imeis: __cxr_state.imeis }], applicant: applicant };
+  apiJSON('POST', '/openapi/API/IMEI/RegistrationRequest?source=', body).then(function (r) {
+    var j = r.json || {};
+    if (!r.ok || j.HasError) throw new Error(j.ErrorMessage || ('Register API ' + r.status));
+    var reg = j.Registry || {};
+    __cxr_state.declarationId = reg.DeclarationID || reg.declarationId || '';
+    __cxr_state.declarationHash = reg.DeclarationHash || reg.declarationHash || '';
+    mark('t_register_ok', { has_hash: !!__cxr_state.declarationHash });
+    renderDeclaration(reg);
+  }).catch(function (e) {
+    mark('t_register_err', {});
+    renderError('Register မရဘူး: ' + ((e && e.message) || e));
+  });
+};
+function kvHtml(k, v) {
+  return '<div class="cxr-kv"><span class="k">' + esc(k) + '</span><span class="v">' + esc(v == null || v === '' ? '—' : v) + '</span></div>';
+}
+function renderDeclaration(reg) {
+  var sums = (reg.orderCalculation && reg.orderCalculation.collectingCalculations) || [];
+  var sumHtml = sums.map(function (s) {
+    return kvHtml(s.collectionName || s.collectingType || 'Amount', s.amount);
+  }).join('');
+  setHtml(headerHtml('declaration')
+    + '<div class="cxr-card"><h3>🧾 Declaration</h3>'
+    + kvHtml('Declaration ID', reg.DeclarationID || reg.declarationId)
+    + kvHtml('Base price', reg.basePriceSum)
+    + kvHtml('Currency', reg.Currency || 'MMK')
+    + kvHtml('Reason', reg.Reason)
+    + sumHtml
+    + '<div id="cxr-ts-slot"></div>'
+    + '<button class="cxr-btn cxr-bp" onclick="__cxr_pay()">💳 Pay ငွေချေမယ်</button>'
+    + '</div>' + buttonsHtml() + creditHtml());
+}
+window.__cxr_pay = function () {
+  var hash = __cxr_state && __cxr_state.declarationHash;
+  if (!hash) { renderError('Declaration hash မရှိ — Register ပြန်တင်ပါ'); return; }
+  mark('t_pay_start', {});
+  showLoading('Payment ပြင်နေ...');
+  // Step 12: applicant for payment; fall back to form applicant if API shape differs.
+  apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(hash), null)
+    .then(function (r) {
+      var a = (r.json && (r.json.applicant || r.json)) || null;
+      if (!a || !a.fullName) a = __cxr_state.applicant;
+      return a;
+    }, function () { return __cxr_state.applicant; })
+    .then(function (applicant) {
+      // Step 13: phub
+      return apiCall('POST', '/openapi/API/phub/payment?declarationHash=' + encodeURIComponent(hash), applicant);
+    })
+    .then(function (r) {
+      var text = r.text || '';
+      if (/already PAID|already paid/i.test(text)) { renderPayResult('✅ Already PAID', ''); return null; }
+      var m = text.match(/<input[^>]*name=["']EncryptedPayload["'][^>]*>/i);
+      var payload = null;
+      if (m) { var vm = m[0].match(/value=["']([^"']*)["']/i); if (vm) payload = vm[1]; }
+      if (!payload) throw new Error('EncryptedPayload မတွေ့ (phub status ' + r.status + ')');
+      mark('t_pay_phub_ok', {});
+      setLoadMsg('IRD ပို့နေ...');
+      // IRD submit via native bridge (cross-origin, smali submitToIrd shape)
+      var irdText = '';
+      try { irdText = Android.nativeIrd(payload); } catch (e) { throw new Error('IRD bridge မရ: ' + ((e && e.message) || e)); }
+      var j = null; try { j = JSON.parse(irdText); } catch (e) {}
+      var html = (j && j.text) || irdText || '';
+      var pid = (html.match(/processId\s*=\s*["']([^"']+)["']/i) || html.match(/"processId":"([^"]+)"/) || [])[1] || '';
+      var rid = (html.match(/irdReferenceId\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
+      var amt = (html.match(/"?amount"?\s*:\s*"?([0-9.]+)"?/i) || [])[1] || '';
+      var tin = (html.match(/"?tin_number"?\s*:\s*"?([^",}]+)"?/i) || [])[1] || '';
+      mark('t_pay_ird_ok', { has_process: !!pid, has_ref: !!rid });
+      renderPayResult('🧾 IRD ရပြီ', kvHtml('Process ID', pid) + kvHtml('IRD reference', rid) + kvHtml('Amount', amt) + kvHtml('TIN', tin));
+      return pollPayResult(0);
+    })
+    .catch(function (e) {
+      mark('t_pay_err', {});
+      renderError('Pay မရဘူး: ' + ((e && e.message) || e));
+    });
+};
+function renderPayResult(title, extraHtml) {
+  setHtml(headerHtml('pay')
+    + '<div class="cxr-card"><h3>' + esc(title) + '</h3>' + (extraHtml || '')
+    + '<div id="cxr-pay-status"></div><div id="cxr-ts-slot"></div>'
+    + '<button class="cxr-btn cxr-bp" onclick="__cxr_checkPay()">Payment status စစ်မယ်</button>'
+    + '</div>' + buttonsHtml() + creditHtml());
+}
+window.__cxr_checkPay = function () { pollPayResult(0); };
+function pollPayResult(n) {
+  var hash = __cxr_state && __cxr_state.declarationHash;
+  if (!hash) return Promise.resolve();
+  return apiJSON('GET', '/openapi/API/phub/payment-check-result?declarationHash=' + encodeURIComponent(hash), null)
+    .then(function (r) {
+      var j = r.json || {};
+      var st = (j.RequestStatus && (j.RequestStatus.BusinessState || j.RequestStatus.Status)) || j.BusinessState || j.status || '';
+      var el = document.getElementById('cxr-pay-status');
+      if (el) el.innerHTML = kvHtml('Payment status', st || ('HTTP ' + r.status));
+      mark('t_pay_status', { status: String(st || r.status) });
+      if (!/paid|approved/i.test(String(st)) && n < 5) {
+        return sleep(10000).then(function () { return pollPayResult(n + 1); });
+      }
+    }).catch(function () {});
 }
 
 // ---------------- boot ----------------
