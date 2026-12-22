@@ -91,10 +91,10 @@ class MainActivity : AppCompatActivity() {
     private fun logLevelOf(line: String): String {
         val l = line.lowercase(Locale.US)
         return when {
-            l.contains("err") || l.contains("error") || l.contains("fail") || l.contains("status":500") ||
-                l.contains("status":403") || l.contains("timeout") -> "err"
+            l.contains("err") || l.contains("error") || l.contains("fail") || (l.contains("status") && l.contains("500")) ||
+                (l.contains("status") && l.contains("403")) || l.contains("timeout") -> "err"
             l.contains("warn") -> "warn"
-            l.contains("_ok") || l.contains(" ok") || l.contains("✓") || l.contains("status":200") -> "ok"
+            l.contains("_ok") || l.contains(" ok") || l.contains("✓") || (l.contains("status") && l.contains("200")) -> "ok"
             else -> "info"
         }
     }
