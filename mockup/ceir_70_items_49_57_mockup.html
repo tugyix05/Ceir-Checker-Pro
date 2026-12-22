@@ -1,0 +1,78 @@
+<!doctype html><html lang="my"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CEIR Scanner — Items 49,50,51,52,53,57 Mockup</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0b0c;color:#f5f5f5;font-family:system-ui,sans-serif;padding:16px}
+h1{color:#ffc400;font-size:20px}.note{color:#bdbdbd;font-size:13px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.phone{background:#141416;border:1px solid #26262b;border-left:3px solid #ffc400;border-radius:12px;padding:14px;min-height:420px}
+.tag{color:#ffc400;font-weight:700;font-size:12px}.card{background:#1b1b1e;border:1px solid #2c2c31;border-radius:12px;padding:12px;margin:10px 0}
+.bar{display:flex;align-items:center;gap:8px}.bar select{flex:1;background:#0f0f10;color:#fff;border:1px solid #444;border-radius:8px;padding:10px}
+button{background:#ffc400;color:#111;border:0;border-radius:10px;padding:10px 14px;font-weight:700}
+button:disabled{background:#555;color:#bbb}.ghost{background:transparent;color:#ffc400;border:1px solid #ffc400}
+.progress{height:10px;background:#333;border-radius:99px;overflow:hidden}.progress i{display:block;width:0;height:100%;background:#ffc400}
+.log{font-family:monospace;font-size:12px;line-height:1.7}.ok{color:#7ee787}.warn{color:#ffc400}.err{color:#ff7b72}
+input{width:100%;background:#0f0f10;color:#fff;border:1px solid #444;border-radius:8px;padding:10px}
+.unknown{color:#ffb86b;font-size:12px}
+.pill{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border:1px solid #ffc400;border-radius:999px;white-space:nowrap;text-align:center}
+.pills{display:flex;gap:8px;flex-wrap:wrap}.amount{color:#7ee787;font-size:28px;font-weight:800}
+.compact{font-size:12px;padding:6px 10px}.logbar{display:flex;align-items:center;gap:8px;background:#101012;border:1px solid #2c2c31;border-radius:8px;padding:6px 10px;font-size:12px}
+.cf{border:1px solid #444;border-radius:8px;padding:12px;background:#fff;color:#111}.gold{color:#ffc400}.ready{color:#7ee787;font-weight:700}
+.smallbtn{padding:6px 10px;font-size:12px}
+</style></head><body>
+<h1>CEIR Scanner — Items 49, 50, 51, 52, 53, 57</h1>
+<p class="note">Black/gold app theme. Ext-exact shape only, nothing added. Long ext wording not in relay = UNKNOWN, not guessed.</p>
+<div class="grid">
+
+<section class="phone"><div class="tag">49 — Single page, NO steps bar</div>
+<p class="note">Steps bar removed — Phone word 2026-12-22 14:54. Must NOT return.</p>
+<div class="card">📱 Device</div><div class="card">📊 Status</div><div class="card">📝 Register</div><div class="card">Pay</div>
+<p class="note">Cards all one page. No screen-replace.</p></section>
+
+<section class="phone"><div class="tag">50 — Profile bar always visible</div>
+<div class="bar"><span>👤</span><select><option>Default</option></select><button>＋</button></div><div class="bar" style="margin-top:8px"><button class="ghost smallbtn">Rename</button><button class="ghost smallbtn">Delete</button><button class="ghost smallbtn">Export</button><button class="ghost smallbtn">Import</button></div><p class="note">No blue circle. Even alignment. Selector / ＋ / rename / delete / export / import ext exact. Profile prefill, no retype.</p>
+<div class="card">📱 Device</div><div class="card">📊 Status</div><div class="card">📝 Register</div>
+<p class="note">Profile bar stays on every step, not Register only.</p></section>
+
+<section class="phone"><div class="tag">51 — Evidence</div><div class="card"><p>Paid/Unpaid: tap <b>Evidences</b> button first, then 6 Upload Evidences.</p><button class="ghost">Evidences</button><p class="note">Unpaid/Unpaid: NO evidences button, NO upload.</p></div>
+<div class="card"><h3>Evidences</h3>
+<p class="note">500KB note <span class="unknown">(exact long text UNKNOWN)</span></p>
+<p>NRC - Front</p><input type="file" disabled>
+<p>NRC - Back</p><input type="file" disabled>
+<div class="progress"><i></i></div><p class="note">0%</p>
+<button disabled>Confirm</button>
+<p class="note">Confirm disabled at start. Progress bar + numeric.</p></div></section>
+
+<section class="phone"><div class="tag">52 — Done card (mixed)</div>
+<div class="card"><h3>✅ Application completed</h3>
+<p>Application ID</p><div class="bar"><input value="—" readonly><button class="ghost">Copy</button></div>
+<p class="note">Approval wait text <span class="unknown">(exact long text UNKNOWN — relay: Approval → SMS)</span></p>
+<p class="note">No Pay in mixed. Card scrolls into view.</p></div></section>
+
+<section class="phone"><div class="tag">53 — Log panel, hide default compact</div>
+<div class="logbar"><span>Log</span><button class="ghost compact">Show</button></div><p class="note">Default: log hidden, compact bar only. Show reveals full panel below. Hide returns to compact bar.</p>
+<div class="card"><div class="bar"><select><option>All</option></select><button class="ghost">Show</button><button class="ghost">Hide</button></div>
+<div class="bar" style="margin-top:8px"><button class="ghost">Copy</button><button class="ghost">Download</button></div>
+<div class="log"><div class="ok">[time] token ✓</div><div class="warn">[time] warning</div><div class="err">[time] error</div></div>
+<p class="note">Record {t, lvl, msg}, cap 300, colour. Copy/export ignores filter, full log. Masked IMEI only (Pp counter 54).</p></div></section>
+
+<section class="phone"><div class="tag">57 — Scroll / staged reveal</div>
+<div class="card">📱 Device</div>
+<p class="note">↓ 350ms</p>
+<div class="card">📊 Status</div><button class="ghost">Back</button>
+<p class="note">Slot / evidence / done scroll into view. Back: ext none, but no Phone word removing Back — UNKNOWN, Phone word needed, do not remove on ext alone.</p></section>
+
+<section class="phone"><div class="tag">Header + Register top</div>
+<h2 style="margin:4px 0">CEIR Checker Pro</h2><p class="gold" style="margin:2px 0">Developed by</p><p class="ready">READY</p>
+<div class="cf">☐ Cloudflare Turnstile</div>
+<p class="note">Cloudflare Turnstile visible at Register top, never hidden/closed.</p>
+<div class="card"><p>Tax Office State</p><input value="API Burmese value" readonly><p>Tax Office</p><input value="API Burmese value" readonly>
+<p class="note">Labels English, values Burmese as API returns. Document/Taxpayer/Foreigner UI hidden, logic kept.</p></div>
+<div class="card"><div class="pills"><span class="pill">NID</span><span class="pill">Register No — full number</span></div>
+<p class="note">NID pills equal height, one-line labels no wrap, width fit longest text, text centre. Register No pill full number, padding not touching card border.</p></div></section>
+
+<section class="phone"><div class="tag">Declaration / Pay card</div>
+<div class="card"><h3>Declaration</h3><div class="bar"><input value="Declaration No" readonly><button class="ghost">Copy</button></div>
+<p class="amount">0 MMK</p><button>Pay</button>
+<p class="note">Amount big green. Pay tap opens IRD page only. KBZ Pay App / KBZPay QR buttons absent.</p></div></section>
+
+</div></body></html>
