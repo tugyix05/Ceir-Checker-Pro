@@ -262,6 +262,76 @@ class MainActivity : AppCompatActivity() {
                     } catch (e: Exception) { }
                 }
 
+                // Dex-exact KPay open (PayTaxTabKt.handleUrl + launchKbzWithDelay):
+                // http(s) stays in WebView; kbzpay:// and intent:// go to the
+                // external KPay app; other schemes are swallowed.
+                private fun handlePayUrl(url: String?): Boolean {
+                    val u = url ?: return false
+                    val lower = u.lowercase()
+                    if (lower.startsWith("http://") || lower.startsWith("https://")) return false
+                    if (lower.startsWith("kbzpay://") || lower.startsWith("intent://")) {
+                        launchKbz(u)
+                    } else {
+                        testLog("pay-scheme-blocked ${android.net.Uri.parse(u).scheme}")
+                    }
+                    return true
+                }
+
+                private fun launchKbz(url: String) {
+                    val uri = android.net.Uri.parse(url)
+                    testLog("kpay-open ${uri.scheme}")
+                    fun start(i: android.content.Intent) {
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(i)
+                    }
+                    try {
+                        if (url.startsWith("intent://", ignoreCase = true)) {
+                            val i = android.content.Intent.parseUri(url, android.content.Intent.URI_INTENT_SCHEME)
+                            i.addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                            i.component = null
+                            i.selector = null
+                            if (i.`package` == packageName) throw SecurityException("Blocked self-targeted intent URI")
+                            start(i)
+                        } else if (uri.scheme.equals("kbzpay", ignoreCase = true)) {
+                            start(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                        } else {
+                            throw SecurityException("Unsupported payment redirect scheme")
+                        }
+                        return
+                    } catch (e: Exception) {
+                        testLog("kpay-open direct fail, package try")
+                    }
+                    try {
+                        if (!uri.scheme.equals("kbzpay", ignoreCase = true)) throw SecurityException("Unsupported fallback payment scheme")
+                        start(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).setPackage("com.kbzbank.kpay"))
+                        return
+                    } catch (e: Exception) {
+                        testLog("kpay-open package fail, deep link try")
+                    }
+                    try {
+                        val q = if (url.contains("?")) url.substringAfter("?") else url
+                        start(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("kbzpay://pay?" + q)))
+                        return
+                    } catch (e: Exception) {
+                        testLog("kpay-open deep link fail, store try")
+                    }
+                    try {
+                        start(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.kbzbank.kpay")))
+                    } catch (e: Exception) {
+                        testLog("kpay-open store fail")
+                        Toast.makeText(this@MainActivity, "KPay app မတွေ့ဘူး", Toast.LENGTH_LONG).show()
+                    }
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
+                    return handlePayUrl(request?.url?.toString())
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                    return handlePayUrl(url)
+                }
+
                 override fun onReceivedHttpError(
                     view: WebView?, request: android.webkit.WebResourceRequest?,
                     errorResponse: android.webkit.WebResourceResponse?
