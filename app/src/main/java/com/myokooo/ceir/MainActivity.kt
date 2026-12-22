@@ -20,6 +20,12 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.ArrayAdapter
+import android.widget.Spinner
+import android.widget.ScrollView
+import android.net.Uri
+import android.webkit.ValueCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.work.Constraints
@@ -55,7 +61,57 @@ class MainActivity : AppCompatActivity() {
     private lateinit var loadingPanel: LinearLayout
     private lateinit var loadingText: TextView
     private lateinit var logText: TextView
-    private val logLines = mutableListOf<String>()
+    private val logLines = mutableListOf<Pair<String, String>>() // level to line
+    private var logFilterLevel = "All"
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingSaveText: String? = null
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uris = mutableListOf<Uri>()
+        val data = result.data
+        if (result.resultCode == RESULT_OK && data != null) {
+            data.data?.let { uris.add(it) }
+            data.clipData?.let { cd -> for (i in 0 until cd.itemCount) cd.getItemAt(i).uri?.let { uris.add(it) } }
+        }
+        fileChooserCallback?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+        fileChooserCallback = null
+    }
+    private val saveTextLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        val text = pendingSaveText; pendingSaveText = null
+        if (uri != null && text != null) {
+            try {
+                contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                Toast.makeText(this, "Saved ✓", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) { Toast.makeText(this, "Save မရ", Toast.LENGTH_SHORT).show() }
+        }
+    }
+    private fun logLevelOf(line: String): String {
+        val l = line.lowercase(Locale.US)
+        return when {
+            l.contains("err") || l.contains("error") || l.contains("fail") || l.contains("status":500") ||
+                l.contains("status":403") || l.contains("timeout") -> "err"
+            l.contains("warn") -> "warn"
+            l.contains("_ok") || l.contains(" ok") || l.contains("✓") || l.contains("status":200") -> "ok"
+            else -> "info"
+        }
+    }
+    private fun addLogLine(line: String) {
+        logLines.add(logLevelOf(line) to line)
+        while (logLines.size > 300) logLines.removeAt(0)
+        renderLog()
+    }
+    private fun renderLog() {
+        if (!::logText.isInitialized) return
+        val shown = logLines.filter { logFilterLevel == "All" || it.first == logFilterLevel }
+        logText.text = shown.joinToString("\n") { it.second }
+        findViewById<ScrollView>(R.id.logScroll)?.post {
+            findViewById<ScrollView>(R.id.logScroll)?.fullScroll(View.FOCUS_DOWN)
+        }
+    }
+    private fun allLogText(): String = logLines.joinToString("\n") { it.second }
     private lateinit var loadingBarContainer: LinearLayout
     private lateinit var errorPanel: LinearLayout
     private lateinit var errorText: TextView
@@ -80,9 +136,7 @@ class MainActivity : AppCompatActivity() {
         Log.d("CEIR", "TEST $msg")
         runOnUiThread {
             val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
-            logLines.add("[$ts] TEST $msg")
-            if (logLines.size > 80) logLines.removeAt(0)
-            if (::logText.isInitialized) logText.text = logLines.takeLast(12).joinToString("\n")
+            addLogLine("[$ts] TEST $msg")
         }
     }
 
@@ -116,16 +170,31 @@ class MainActivity : AppCompatActivity() {
             loadingPanel = findViewById(R.id.loadingPanel)
             loadingText = findViewById(R.id.loadingText)
             logText = findViewById(R.id.logText)
-            logText.setOnClickListener { copyToClipboard(logLines.joinToString("\n")) }
+            logText.setOnClickListener { copyToClipboard(allLogText()) }
+            val logScroll = findViewById<ScrollView>(R.id.logScroll)
             val logShowBtn = findViewById<Button>(R.id.logShowBtn)
             logShowBtn.setOnClickListener {
-                val show = logText.visibility != View.VISIBLE
-                logText.visibility = if (show) View.VISIBLE else View.GONE
-                logShowBtn.text = if (show) "HIDE" else "SHOW"
+                val show = logScroll.visibility != View.VISIBLE
+                logScroll.visibility = if (show) View.VISIBLE else View.GONE
+                logShowBtn.text = if (show) "Hide" else "Show"
             }
             findViewById<Button>(R.id.logCopyBtn).setOnClickListener {
-                copyToClipboard(logLines.joinToString("\n"))
+                copyToClipboard(allLogText())
                 Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show()
+            }
+            findViewById<Button>(R.id.logDownloadBtn).setOnClickListener {
+                pendingSaveText = allLogText()
+                saveTextLauncher.launch("ceir-log.txt")
+            }
+            val filter = findViewById<Spinner>(R.id.logFilter)
+            filter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+                listOf("All", "info", "ok", "warn", "err"))
+            filter.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                    logFilterLevel = listOf("All", "info", "ok", "warn", "err")[pos]
+                    renderLog()
+                }
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
             }
             loadingBarContainer = findViewById(R.id.loadingBarContainer)
             errorPanel = findViewById(R.id.errorPanel)
@@ -163,7 +232,33 @@ class MainActivity : AppCompatActivity() {
             webView.webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
                     Log.d("CEIR", "JS: ${msg.message()}")
+                    runOnUiThread { addLogLine(msg.message()) }
                     return true
+                }
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    fileChooserCallback?.onReceiveValue(null)
+                    fileChooserCallback = filePathCallback
+                    val accept = fileChooserParams?.acceptTypes?.firstOrNull { it.isNotBlank() } ?: "*/*"
+                    val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                        type = when {
+                            accept.contains("image") -> "image/*"
+                            accept.contains("json") -> "application/json"
+                            else -> "*/*"
+                        }
+                        if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                            putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        }
+                    }
+                    return try {
+                        fileChooserLauncher.launch(intent); true
+                    } catch (e: Exception) {
+                        fileChooserCallback = null; false
+                    }
                 }
             }
 
@@ -239,9 +334,7 @@ class MainActivity : AppCompatActivity() {
             (if (fields.isEmpty()) "" else ",$fields") + "}"
         Log.d("CEIR", "[CEIR-MARK] $line")
         runOnUiThread {
-            logLines.add("[CEIR-MARK] $line")
-            if (logLines.size > 120) logLines.removeAt(0)
-            if (::logText.isInitialized) logText.text = logLines.takeLast(12).joinToString("\n")
+            addLogLine("[CEIR-MARK] $line")
         }
     }
     private fun netType(): String = try {
@@ -585,6 +678,14 @@ class MainActivity : AppCompatActivity() {
         fun cookiePresent(): Boolean = clearanceCookie()
 
         @JavascriptInterface
+        fun saveTextFile(name: String, text: String) {
+            runOnUiThread {
+                pendingSaveText = text
+                try { saveTextLauncher.launch(name) } catch (e: Exception) {}
+            }
+        }
+
+        @JavascriptInterface
         fun tacLookup(imei: String): String {
             return try {
                 val tac = imei.take(8).replace("\\s+".toRegex(), "").lowercase(Locale.US)
@@ -717,9 +818,7 @@ class MainActivity : AppCompatActivity() {
         fun onLog(message: String) {
             runOnUiThread {
                 val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
-                logLines.add("[$ts] $message")
-                if (logLines.size > 80) logLines.removeAt(0)
-                logText.text = logLines.takeLast(12).joinToString("\n")
+                addLogLine("[$ts] $message")
             }
         }
 
