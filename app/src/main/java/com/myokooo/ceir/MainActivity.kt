@@ -774,7 +774,6 @@ class MainActivity : AppCompatActivity() {
          * Payload value never logged.
          */
         @JavascriptInterface
-        @JavascriptInterface
         fun openIrdPortal(encryptedPayload: String) {
             runOnUiThread {
                 try {
