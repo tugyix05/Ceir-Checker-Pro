@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
         fileChooserCallback = null
     }
     private val saveTextLauncher = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("text/plain")
+        ActivityResultContracts.CreateDocument()
     ) { uri ->
         val text = pendingSaveText; pendingSaveText = null
         if (uri != null && text != null) {
@@ -238,7 +238,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onShowFileChooser(
                     webView: WebView?,
                     filePathCallback: ValueCallback<Array<Uri>>?,
-                    fileChooserParams: FileChooserParams?
+                    fileChooserParams: WebChromeClient.FileChooserParams?
                 ): Boolean {
                     fileChooserCallback?.onReceiveValue(null)
                     fileChooserCallback = filePathCallback
@@ -250,7 +250,7 @@ class MainActivity : AppCompatActivity() {
                             accept.contains("json") -> "application/json"
                             else -> "*/*"
                         }
-                        if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                        if (fileChooserParams?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
                             putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true)
                         }
                     }
