@@ -27,6 +27,7 @@ import android.widget.ScrollView
 import android.net.Uri
 import android.webkit.ValueCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.work.Constraints
@@ -71,6 +72,13 @@ class MainActivity : AppCompatActivity() {
         }
         fileChooserCallback?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
         fileChooserCallback = null
+    }
+    private val photoPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        fileChooserCallback?.onReceiveValue(if (uri == null) null else arrayOf(uri))
+        fileChooserCallback = null
+        testLog("photo-picker " + if (uri == null) "cancel" else "ok")
     }
     private val saveTextLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument()
@@ -234,6 +242,16 @@ class MainActivity : AppCompatActivity() {
                     fileChooserCallback?.onReceiveValue(null)
                     fileChooserCallback = filePathCallback
                     val accept = fileChooserParams?.acceptTypes?.firstOrNull { it.isNotBlank() } ?: "*/*"
+                    if (accept.contains("image")) {
+                        // Albums photo picker (Private access UI), single image per evidence field
+                        return try {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            ); true
+                        } catch (e: Exception) {
+                            fileChooserCallback = null; false
+                        }
+                    }
                     val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(android.content.Intent.CATEGORY_OPENABLE)
                         type = when {
@@ -846,6 +864,44 @@ class MainActivity : AppCompatActivity() {
                 }
                 finish(); startActivity(i)
             }
+        }
+        @JavascriptInterface
+        fun saveEvidenceImage(name: String, base64: String) {
+            // Save compressed evidence to Pictures/CEIR Scanner via MediaStore
+            // (no new permission on Android 10+; older falls back to app external dir).
+            Thread {
+                try {
+                    val bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+                    val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    var saved = false
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        val values = android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, safe)
+                            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/CEIR Scanner")
+                            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                        }
+                        val uri = contentResolver.insert(
+                            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        if (uri != null) {
+                            contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            values.clear()
+                            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                            contentResolver.update(uri, values, null, null)
+                            saved = true
+                        }
+                    }
+                    if (!saved) {
+                        val dir = java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), "CEIR Scanner")
+                        dir.mkdirs()
+                        java.io.File(dir, safe).writeBytes(bytes)
+                        saved = true
+                    }
+                    testLog("evidence-saved $safe ${bytes.size / 1024}KB")
+                } catch (e: Exception) {
+                    testLog("evidence-save-fail ${e.javaClass.simpleName}")
+                }
+            }.start()
         }
         @JavascriptInterface
         fun copyText(text: String) {

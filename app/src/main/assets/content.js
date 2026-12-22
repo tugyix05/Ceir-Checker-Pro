@@ -1100,67 +1100,105 @@ function applyProfile() {
 }
 function setVal(id, v) { var el = document.getElementById(id); if (el) el.value = v; }
 
-// ---- Evidence image auto compress (ext-style: canvas resize + JPEG, quality kept) ----
+// ---- Evidence image auto compress (ext base + 470-500KB band refine) ----
 var __evidence = {}; // key -> {blob, name}
-function compressImage(file, onProgress) {
-  // Ext exact algorithm: only compress if >500KB (targetKB=500, minKB=400).
-  // Canvas JPEG quality start 0.92; scale sqrt(450KB/size) clamp 0.5..0.95,
-  // width min 400 / height min 300, retry max 8, keep best <=500KB, stop >=400KB.
-  // Under 400KB: scale up sqrt(450KB/size) clamp max 1.3, max 4, never exceed original.
-  // Still >500KB: quality -=0.05 down to 0.3 floor. (Ext worker 25s timeout -> main thread fallback; app main thread, same numbers.)
-  var targetKB = 500, minKB = 400;
-  if (file.size <= targetKB * 1024) return Promise.resolve({ blob: file, name: file.name, compressed: false });
-  var work = createImageBitmap(file).then(function (bmp) {
-    var origW = bmp.width, origH = bmp.height;
-    function render(w, h, quality) {
+var __compressCoreSrc = `
+async function compressCore(file) {
+  var MAXB = 500 * 1024, MINB = 470 * 1024, TARGETB = 485 * 1024;
+  var bmp = await createImageBitmap(file);
+  var origW = bmp.width, origH = bmp.height;
+  var scale0 = Math.min(1, 1600 / Math.max(origW, origH));
+  var w = Math.max(1, Math.round(origW * scale0)), h = Math.max(1, Math.round(origH * scale0));
+  var encodes = 0, best = null, last = null;
+  async function encode(q) {
+    encodes++;
+    var blob;
+    if (typeof OffscreenCanvas !== 'undefined') {
+      var oc = new OffscreenCanvas(w, h);
+      oc.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      blob = await oc.convertToBlob({ type: 'image/jpeg', quality: q });
+    } else {
       var canvas = document.createElement('canvas');
-      canvas.width = Math.max(400, Math.round(w)); canvas.height = Math.max(300, Math.round(h));
-      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-      return new Promise(function (resolve, reject) {
-        canvas.toBlob(function (blob) {
-          if (!blob) { reject(new Error('canvas.toBlob returned null')); return; }
-          resolve(blob);
-        }, 'image/jpeg', quality);
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      blob = await new Promise(function (res, rej) {
+        canvas.toBlob(function (b) { b ? res(b) : rej(new Error('canvas.toBlob null')); }, 'image/jpeg', q);
       });
     }
-    var quality = 0.92, best = null, w = origW, h = origH, attempt = 0;
-    function step() {
-      attempt++;
-      if (onProgress) onProgress(Math.min(95, attempt * 10));
-      return render(w, h, quality).then(function (blob) {
-        var kb = blob.size / 1024;
-        if (kb <= targetKB && (!best || blob.size > best.size)) best = blob;
-        if (kb <= targetKB && kb >= minKB) return blob;
-        if (kb > targetKB && attempt < 8) {
-          var scale = Math.sqrt((450 * 1024) / blob.size);
-          scale = Math.max(0.5, Math.min(0.95, scale));
-          w = Math.max(400, w * scale); h = Math.max(300, h * scale);
-          return step();
-        }
-        if (kb < minKB && attempt < 4) {
-          var up = Math.min(1.3, Math.sqrt((450 * 1024) / blob.size));
-          var nw = Math.min(origW, w * up), nh = Math.min(origH, h * up);
-          if (nw <= w && nh <= h) return best || blob;
-          w = nw; h = nh;
-          return step();
-        }
-        if (kb > targetKB && quality > 0.3) {
-          quality = Math.max(0.3, quality - 0.05);
-          return render(w, h, quality).then(function (b2) {
-            if (b2.size / 1024 <= targetKB) return b2;
-            if (quality > 0.3) { attempt = 0; return step(); }
-            return best || b2;
-          });
-        }
-        return best || blob;
-      });
+    last = blob;
+    if (blob.size <= MAXB && (!best || Math.abs(blob.size - TARGETB) < Math.abs(best.size - TARGETB))) best = blob;
+    return blob;
+  }
+  // ext base: quality 0.85 step -0.1 toward 480KB, dimension x0.8 when needed;
+  // band refine: binary search quality (max 4 refine encodes), total encodes <= 8.
+  var q = 0.85, lo = null, hi = null, refine = 0;
+  var blob = await encode(q);
+  while (encodes < 8 && !(blob.size >= MINB && blob.size <= MAXB)) {
+    if (blob.size > MAXB) {
+      hi = q;
+      if (lo !== null && refine < 4) { refine++; q = (lo + hi) / 2; }
+      else if (q > 0.65) q = Math.round((q - 0.1) * 100) / 100;
+      else if (w > 400) { w = Math.max(400, Math.round(w * 0.8)); h = Math.max(1, Math.round(h * 0.8)); q = 0.7; lo = null; hi = null; }
+      else if (q > 0.3) q = Math.max(0.3, Math.round((q - 0.1) * 100) / 100);
+      else break;
+    } else {
+      lo = q;
+      if (hi !== null && refine < 4) { refine++; q = (lo + hi) / 2; }
+      else if (q < 0.95 && refine < 4) { refine++; q = Math.min(0.95, q + (0.95 - q) / 2); }
+      else {
+        var capW = Math.min(origW, 1600), capH = Math.round(capW * origH / origW);
+        if (w >= capW) break;
+        var up = Math.min(capW / w, Math.sqrt(TARGETB / Math.max(1, blob.size)));
+        if (up <= 1.01) break;
+        w = Math.round(w * up); h = Math.round(h * up); lo = null; hi = null;
+      }
     }
-    return step().then(function (blob) {
-      if (onProgress) onProgress(100);
-      return { blob: blob, name: (file.name || 'evidence').replace(/\.[^.]+$/, '') + '.jpg', compressed: true };
-    });
+    blob = await encode(q);
+  }
+  try { bmp.close(); } catch (e) {}
+  return best || last;
+}`;
+function compressImage(file, onProgress) {
+  if (file.size <= 500 * 1024) return Promise.resolve({ blob: file, name: file.name, compressed: false });
+  if (onProgress) onProgress(20);
+  var work = new Promise(function (resolve, reject) {
+    var done = false;
+    function mainFallback() {
+      if (done) return;
+      try {
+        var fn = new Function(__compressCoreSrc + '; return compressCore;')();
+        fn(file).then(function (b) { if (!done) { done = true; resolve(b); } },
+                      function (e) { if (!done) { done = true; reject(e); } });
+      } catch (e) { if (!done) { done = true; reject(e); } }
+    }
+    try {
+      var src = __compressCoreSrc + '\nonmessage=function(e){compressCore(e.data).then(function(b){postMessage(b);},function(err){postMessage({error:String(err&&err.message||err)});});};';
+      var worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      worker.onmessage = function (e) {
+        try { worker.terminate(); } catch (err) {}
+        if (e.data && e.data.error) { console.log('[CEIR] evidence worker fail, main fallback'); mainFallback(); }
+        else if (!done) { done = true; resolve(e.data); }
+      };
+      worker.onerror = function () { try { worker.terminate(); } catch (err) {} console.log('[CEIR] evidence worker error, main fallback'); mainFallback(); };
+      worker.postMessage(file);
+    } catch (e) { mainFallback(); }
+  }).then(function (blob) {
+    if (onProgress) onProgress(100);
+    return { blob: blob, name: (file.name || 'evidence').replace(/\.[^.]+$/, '') + '.jpg', compressed: true };
   });
   return Promise.race([work, sleep(25000).then(function(){ console.log('[CEIR] evidence compress timeout 25s, fallback original'); return { blob: file, name: file.name, compressed: false }; })]);
+}
+function saveEvidenceToPhone(key, out) {
+  if (!out || !out.compressed) return;
+  try {
+    var name = 'ceir-evidence-' + key + '-' + Date.now() + '.jpg';
+    out.blob.arrayBuffer().then(function (buf) {
+      var bytes = new Uint8Array(buf), bin = '', CH = 32768;
+      for (var i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+      Android.saveEvidenceImage(name, btoa(bin));
+      console.log('[CEIR] evidence-save ' + name + ' ' + Math.round(out.blob.size / 1024) + 'KB');
+    }).catch(function () { console.log('[CEIR] evidence-save fail ' + name); });
+  } catch (e) { console.log('[CEIR] evidence-save fail'); }
 }
 function evidenceCount(){return ['imeiScreenshot','nrcFront','nrcBack'].filter(function(k){return !!__evidence[k];}).length;}
 function updateEvidenceConfirm(){
@@ -1174,6 +1212,7 @@ window.__cxr_evidencePick = function (key, input) {
   mark('t_evidence_compress_start', { key: key, kb: Math.round(file.size / 1024) });
   compressImage(file, function (pct) { if (st) st.textContent = '⏳ compressing ' + Math.round(file.size / 1024) + 'KB… ' + pct + '%'; }).then(function (out) {
     __evidence[key] = out;
+    saveEvidenceToPhone(key, out);
     updateEvidenceConfirm();
     if (st) st.textContent = '✅ ' + out.name + ' (' + Math.round(out.blob.size / 1024) + 'KB' + (out.compressed ? ', compressed ' + Math.round(out.blob.size / 1024) + 'KB' : '') + ')';
     mark('t_evidence_compress_ok', { key: key, kb: Math.round(out.blob.size / 1024), compressed: !!out.compressed });
@@ -1259,14 +1298,14 @@ window.__cxr_register = function (btn) {
     + '<div style="flex:1">' + selectHtml('f-taxOffice', 'Tax Office') + '</div></div>'
     + '<div id="f-err"></div></div>'
     + (mixed
-      ? '<button class="cxr-btn" style="background:#FDECEC;border:2px solid #B3261E;color:#7F1D1D" onclick="__cxr_showEvidences()">Evidences</button>'
+      ? '<button id="cxr-evidences-btn" class="cxr-btn" style="background:#FDECEC;border:2px solid #B3261E;color:#7F1D1D" onclick="__cxr_submitRegister(this)">Evidences</button>'
         + '<div class="cxr-card" id="cxr-evidence-card" style="display:none"><h3><span style="background:#DBEAFE;color:#2456D6;border-radius:50%;padding:2px 9px">6</span> Upload Evidences</h3>'
         + evidenceFieldHtml('imeiScreenshot', '*#06# screenshot')
         + evidenceFieldHtml('nrcFront', 'NRC - Front')
         + evidenceFieldHtml('nrcBack', 'NRC - Back')
         + '<div style="font-size:12px;color:#64748B">Each file max 500KB (auto compress)</div>'
-        + '<div id="ev-err"></div></div>'
-        + '<button id="cxr-confirm-btn" class="cxr-btn cxr-bp" onclick="__cxr_submitRegister(this)">Confirm &amp; Submit</button>'
+        + '<div id="ev-err"></div>'
+        + '<button id="cxr-confirm-btn" class="cxr-btn" style="background:#16A34A;color:#fff" disabled onclick="__cxr_confirmUpload(this)">Confirm &amp; Submit</button></div>'
       : '<button id="cxr-confirm-btn" class="cxr-btn cxr-bp" onclick="__cxr_submitRegister(this)">Register &amp; Calculate</button>')
     + buttonsHtml() + creditHtml());
   initNidSelects((activeProfile() || {}).data || {});
@@ -1321,8 +1360,8 @@ function maskPersonal(s) {
 }
 window.__cxr_submitRegister = function (btn) {
   if (__busy.register) return;
-  // mixed phase 2: evidences already registered -> Confirm upload
-  if (__cxr_state && __cxr_state.mixed && __cxr_state.evidencePhase) { window.__cxr_confirmUpload(btn); return; }
+  // mixed: Evidences button registers; Confirm inside card uploads (ext flow)
+  if (__cxr_state && __cxr_state.mixed && __cxr_state.evidencePhase) return;
   var nid = '';
   if (formVal('f-nidState') && formVal('f-nidRegNo')) {
     var cit = formVal('f-nidCitizenship') || 'N';
@@ -1357,7 +1396,7 @@ window.__cxr_submitRegister = function (btn) {
   __cxr_state.applicant = applicant;
   if (!__cxr_state.mixed) __evidence = {};
   __busy.register = true;
-  var restore = busyBtn(btn || document.getElementById('cxr-confirm-btn'), 'Register တင်နေ...');
+  var restore = busyBtn(btn || document.getElementById(__cxr_state.mixed ? 'cxr-evidences-btn' : 'cxr-confirm-btn'), 'Register တင်နေ...');
   mark('t_register_submit', {});
   var errEl = document.getElementById('f-err'); if (errEl) errEl.innerHTML = '';
   function doRegister() {
@@ -1388,8 +1427,10 @@ window.__cxr_submitRegister = function (btn) {
       if (!__cxr_state.declarationHash) throw new Error('DeclarationHash မရှိ — mixed ဆက်မရဘူး');
       __cxr_state.evidencePhase = true;
       restore(); __busy.register = false;
+      var eb = document.getElementById('cxr-evidences-btn');
+      if (eb) eb.style.display = 'none';
       var b = document.getElementById('cxr-confirm-btn');
-      if (b) { b.textContent = 'Confirm upload'; b.disabled = evidenceCount() < 3; }
+      if (b) b.disabled = evidenceCount() < 3;
       window.__cxr_showEvidences();
       return null;
     }
