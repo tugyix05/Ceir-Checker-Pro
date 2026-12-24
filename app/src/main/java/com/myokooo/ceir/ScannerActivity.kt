@@ -75,6 +75,7 @@ class ScannerActivity : AppCompatActivity() {
     private var camera: Camera? = null // Item 11: focus auto-detect needs it
     private var running = false
     private var cameraStarted = false
+    private var markerLogged = false // vc35 band/crop marker, once per scan session
     private var mode = "ocr"
 
     // v5 state machine: idle (camera off) → scanning → captured
@@ -124,6 +125,8 @@ class ScannerActivity : AppCompatActivity() {
 
             // Item 8 — match History density: scale scanner rows with screen size
             applyDensity()
+            rootScroll.post { fitScreen() }
+            rootScroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitScreen() }
 
             // v5: camera does NOT auto-start — user taps Start Scanning
             showCameraOffState()
@@ -331,13 +334,83 @@ class ScannerActivity : AppCompatActivity() {
      * The ScanBandView overlay keeps its fractional band, so the ML Kit crop
      * rect stays aligned at any preview size.
      */
-    private fun setCameraSize(expanded: Boolean) {
-        val lp = cameraFrame.layoutParams as LinearLayout.LayoutParams
-        // vc34: camera takes all leftover height (no bottom gap);
-        // minHeight 150dp in layout keeps keyboard/small-screen scroll sane.
-        lp.height = 0
-        lp.weight = 1f
-        cameraFrame.layoutParams = lp
+    private fun setCameraSize(expanded: Boolean) { fitScreen() }
+
+    // vc35 screen fit: camera = viewport - fixedContent, clamp 150..220dp;
+    // leftover (taller screens/tablet, accepted) split evenly over 7 section
+    // gaps so no dead band; short screens (e.g. Redmi 7A) keep 150dp + scroll.
+    // Keyboard: viewport shrinks -> camera 150dp, gaps base, scroll keeps the
+    // typed box visible (adjustResize + focus scroll in setupManualInput).
+    private var lastFitKey = ""
+    private fun fitScreen() {
+        try {
+            if (rootScroll.height <= 0) return
+            val density = resources.displayMetrics.density
+            val viewportDp = rootScroll.height / density
+            val gapViews = listOf(
+                findViewById<View>(R.id.headerLayout) to 4f,
+                findViewById<View>(R.id.tabsLayout) to 12f,
+                cameraFrame to 12f,
+                startBtn to 10f,
+                imeiResultArea to 10f,
+                checkCeirBtn to 10f,
+                findViewById<View>(R.id.bottomRow) to 10f
+            )
+            val fixedViews = listOf(
+                findViewById<View>(R.id.headerLayout),
+                findViewById<View>(R.id.subtitleText),
+                findViewById<View>(R.id.tabsLayout),
+                startBtn, imeiResultArea, checkCeirBtn,
+                findViewById<View>(R.id.bottomRow)
+            )
+            var fixedDp = 32f + 2f // root padding + subtitle margin
+            for (v in fixedViews) fixedDp += v.height / density
+            for ((_, base) in gapViews) fixedDp += base
+            val extra = viewportDp - fixedDp
+            val cameraDp = extra.coerceIn(150f, 220f)
+            val perGap = ((extra - cameraDp).coerceAtLeast(0f)) / 7f
+            val key = "${viewportDp.toInt()}/${cameraDp.toInt()}/${(perGap * 10).toInt()}"
+            if (key == lastFitKey) return
+            lastFitKey = key
+            val lp = cameraFrame.layoutParams as LinearLayout.LayoutParams
+            lp.height = (cameraDp * density).toInt()
+            lp.weight = 0f
+            cameraFrame.layoutParams = lp
+            for ((v, base) in gapViews) {
+                val p = v.layoutParams as LinearLayout.LayoutParams
+                p.topMargin = ((base + perGap) * density).toInt()
+                v.layoutParams = p
+            }
+            Log.d(TAG, "MARKER fit viewportDp=${viewportDp.toInt()} fixedDp=${fixedDp.toInt()} cameraDp=${cameraDp.toInt()} perGapDp=${"%.1f".format(perGap)}")
+        } catch (e: Exception) {
+            Log.e(TAG, "fitScreen error", e)
+        }
+    }
+
+    // vc35 marker: band rect (frame px) vs crop rect (bitmap px), preview and
+    // analysis stream sizes, rotation. No IMEI values. Stored for MainActivity
+    // log/export and Logcat tag CEIR_MARKER.
+    private fun logBandCropMarker(imageProxy: ImageProxy, bmpW: Int, bmpH: Int) {
+        if (markerLogged) return
+        markerLogged = true
+        try {
+            val band = scanBand.bandRectPx()
+            val cropL = (bmpW * CropUtils.CROP_X).toInt()
+            val cropT = (bmpH * CropUtils.CROP_Y).toInt()
+            val cropW = (bmpW * CropUtils.CROP_W).toInt()
+            val cropH = (bmpH * CropUtils.CROP_H).toInt()
+            val msg = "MARKER band frame=${cameraFrame.width}x${cameraFrame.height} " +
+                "bandRect=${band.left.toInt()},${band.top.toInt()},${band.right.toInt()},${band.bottom.toInt()} " +
+                "preview=${previewView.width}x${previewView.height} " +
+                "analysis=${imageProxy.width}x${imageProxy.height} bitmap=${bmpW}x${bmpH} " +
+                "cropRect=$cropL,$cropT,${cropL + cropW},${cropT + cropH} " +
+                "rotation=${imageProxy.imageInfo.rotationDegrees} mode=$mode"
+            Log.d("CEIR_MARKER", msg)
+            getSharedPreferences("ceir_marker", MODE_PRIVATE).edit()
+                .putString("last_marker", msg).apply()
+        } catch (e: Exception) {
+            Log.e(TAG, "marker error", e)
+        }
     }
 
     private fun updateTabUI() {
@@ -355,6 +428,7 @@ class ScannerActivity : AppCompatActivity() {
     }
 
     private fun startScanning() {
+        markerLogged = false
         running = true
         showScanningState()
     }
@@ -500,6 +574,7 @@ class ScannerActivity : AppCompatActivity() {
         try {
             fullBitmap = YuvUtils.imageProxyToBitmap(imageProxy)
             if (fullBitmap == null) return
+            logBandCropMarker(imageProxy, fullBitmap.width, fullBitmap.height)
             val cropped = CropUtils.cropBitmap(fullBitmap) ?: return
             val rotation = imageProxy.imageInfo.rotationDegrees
             // ML Kit callbacks are async; recycle the crop when fully done.
@@ -837,14 +912,15 @@ class ScannerActivity : AppCompatActivity() {
     // Myanmar fallback) Regular 12sp, centered between IMEI pill and COPY.
     // Typed/scanned digits = mono bold start-aligned autosize as before.
     private fun styleImeiBox(box: EditText) {
+        // vc35: placeholder AND entered/scanned digits centered exactly
+        // between IMEI pill and COPY (marginStart 8dp = COPY margin 8dp).
+        box.gravity = Gravity.CENTER
         if (box.text.isEmpty()) {
-            box.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
             box.typeface = Typeface.DEFAULT
-            box.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
-            box.gravity = Gravity.CENTER
+            box.setAutoSizeTextTypeUniformWithConfiguration(
+                8, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         } else {
             box.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            box.gravity = Gravity.CENTER_VERTICAL or Gravity.START
             val f = DensityUtils.screenFactor(this)
             box.setAutoSizeTextTypeUniformWithConfiguration(
                 minOf(8, (10 * f).toInt()).coerceAtLeast(1), (14 * f).toInt().coerceAtLeast(9),
