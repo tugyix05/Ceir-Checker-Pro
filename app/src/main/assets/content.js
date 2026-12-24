@@ -253,6 +253,7 @@ var tsWidgets = {};
 var tsHolders = {};
 var tsPendingByKey = {};
 var tsExtendByKey = {};
+var tsPreTokenByKey = {}; // dex render-execution pre-solve cache (application)
 var tsHealRefresh = {};
 var tokenQueue = Promise.resolve();
 var __ensureInFlight = {};
@@ -276,6 +277,7 @@ function forgetWidgetSlot(action, slot) {
   } catch (e) {}
   delete tsWidgets[k];
   delete tsHolders[k];
+  delete tsPreTokenByKey[k];
   tsPendingByKey[k] = null;
 }
 // Extension-port: the key that produced repeated token timeouts is suspect.
@@ -327,14 +329,14 @@ function ensureWidgetSlotInner(action, slot) {
       holder.style.cssText = 'width:300px;height:65px;margin:10px auto;';
       holder.setAttribute('data-ext-widget', '1');
       (slotEl || document.body).appendChild(holder);
-      mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 300, rect_h: 65, appearance: 'always', sitekey_src: 'per-action' });
+      mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 300, rect_h: 65, appearance: 'always', execution: (action === 'application' ? 'render' : 'execute'), sitekey_src: 'per-action' });
       console.log('[CEIR] marker holder-created action=' + action + ' slot=' + slot + ' rect=' + holder.getBoundingClientRect().width + 'x' + holder.getBoundingClientRect().height);
       tsHolders[k] = holder;
       try {
         var wid = window.turnstile.render(holder, {
           sitekey: key, action: action,
-          theme: (window.__cxr_isDark && window.__cxr_isDark()) ? 'dark' : 'light', appearance: 'always', execution: 'execute', size: 'normal',
-          callback: function (t) { mark('t_token_ok', { widget_id: k, token_len: String(t||'').length }); setChip('cxr-chip-ts', '✓ Turnstile', true); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); },
+          theme: (window.__cxr_isDark && window.__cxr_isDark()) ? 'dark' : 'light', appearance: 'always', execution: (action === 'application' ? 'render' : 'execute'), size: 'normal',
+          callback: function (t) { mark('t_token_ok', { widget_id: k, token_len: String(t||'').length }); setChip('cxr-chip-ts', '✓ Turnstile', true); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); else if (action === 'application' && t) { tsPreTokenByKey[k] = { token: t, at: Date.now() }; mark('t_idcheck_token_ready', {}); } },
           'before-interactive-callback': function () {
             console.log('[CEIR] turnstile interaction needed action=' + action + ' slot=' + slot);
             mark('t_clearance_tap', { required: false, widget_id: k, note: 'turnstile-manual' });
@@ -343,7 +345,7 @@ function ensureWidgetSlotInner(action, slot) {
           },
           'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); try { progress(action); setLoadMsg(action + '...'); } catch (e) {} },
           'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); mark('t_token_err', { widget_id: k, code: String(code) }); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null, code); },
-          'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); try { var wid2 = tsWidgets[k]; if (wid2 != null) { window.turnstile.reset(wid2); setTimeout(function(){ try{window.turnstile.execute(wid2);}catch(e){} }, 300); } } catch (e) {} }
+          'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); delete tsPreTokenByKey[k]; try { var wid2 = tsWidgets[k]; if (wid2 != null) { window.turnstile.reset(wid2); if (action !== 'application') setTimeout(function(){ try{window.turnstile.execute(wid2);}catch(e){} }, 300); } } catch (e) {} }
         });
         tsWidgets[k] = wid;
         mark('t_widget_ready', { widget_id: k, ready: true });
@@ -355,6 +357,15 @@ function ensureWidgetSlotInner(action, slot) {
 }
 function tokenForSlot(action, slot) {
   var k = wkey(action, slot);
+  if (action === 'application') {
+    var pre = tsPreTokenByKey[k];
+    if (pre && pre.token && Date.now() - pre.at < 240000) {
+      delete tsPreTokenByKey[k];
+      mark('t_idcheck_token_use', { pre: true });
+      return Promise.resolve(pre.token);
+    }
+    delete tsPreTokenByKey[k];
+  }
   return new Promise(function (resolve, reject) {
     var wid = tsWidgets[k];
     if (wid == null) { reject(new Error('no widget')); return; }
@@ -392,12 +403,20 @@ function tokenForSlot(action, slot) {
     tsPendingByKey[k] = function (t, code) {
       if (t) finish(t); else finish(null, new Error('turnstile error' + (code ? ' code=' + code : '')));
     };
-    try { window.turnstile.reset(wid); } catch (e) {}
-    setTimeout(function () {
-      if (done) return;
-      mark('t_execute', { widget_id: k, attempt: 1 });
-      try { window.turnstile.execute(wid); } catch (e) { console.log('[CEIR] marker execute-error ' + ((e&&e.message)||e)); finish(null, e); }
-    }, 300);
+    // application dex execution=render: reset auto re-solves, no execute()
+    // call; but if pre-render already solving (no reset needed when token
+    // pending from open), only reset when a stale response exists.
+    if (action === 'application') {
+      mark('t_idcheck_token_use', { pre: false });
+      if (baseline) { try { window.turnstile.reset(wid); } catch (e) {} }
+    } else {
+      try { window.turnstile.reset(wid); } catch (e) {}
+      setTimeout(function () {
+        if (done) return;
+        mark('t_execute', { widget_id: k, attempt: 1 });
+        try { window.turnstile.execute(wid); } catch (e) { console.log('[CEIR] marker execute-error ' + ((e&&e.message)||e)); finish(null, e); }
+      }, 300);
+    }
   });
 }
 function freshTokenSlot(action, slot) {
@@ -1680,6 +1699,14 @@ window.__cxr_idCheckStart = function () {
   var inp = document.getElementById('f-app-id');
   if (inp) { inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') window.__cxr_idCheckSubmit(document.getElementById('cxr-id-btn')); }); }
   mark('t_idcheck_open', {});
+  // Dex exact: application widget pre-render visible in card on open,
+  // appearance always + execution render, manual checkbox visible.
+  clearanceWarmup().then(function () { return ensureTurnstile(); }).then(function () {
+    return ensureWidgetSlot('application', 0);
+  }).then(function (ok) {
+    mark('t_idcheck_widget_render', { ok: !!ok });
+    try { var sl = document.getElementById('cxr-ts-slot'); if (sl) sl.scrollIntoView({ behavior: 'smooth' }); } catch (e) {}
+  }).catch(function () { mark('t_idcheck_widget_render', { ok: false }); });
 };
 function idBranchOf(state, source) {
   var bs = String(state || '').toUpperCase(), src = String(source || '').toUpperCase();
