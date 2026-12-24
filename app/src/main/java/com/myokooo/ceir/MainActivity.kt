@@ -38,14 +38,9 @@ import androidx.work.WorkManager
 import com.myokooo.ceir.data.AppDatabase
 import com.myokooo.ceir.data.ScanEntity
 import com.myokooo.ceir.sync.SyncWorker
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import android.util.Base64
-import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicLong
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -130,11 +125,9 @@ class MainActivity : AppCompatActivity() {
 
     /** CEIR TEST: selected UA sent to WebView. */
     private var chromeUA: String = ""
-    private var uaMode: String = "A"
     private var checkStartMs: Long = 0L
 
     // PANEL: real UA only, "; wv" stripped. No fake UA, cookies never cleared.
-    private fun uaForMode(mode: String, defaultUA: String): String = defaultUA.replace("; wv", "")
 
     private fun testLog(msg: String) {
         Log.d("CEIR", msg)
@@ -221,13 +214,10 @@ class MainActivity : AppCompatActivity() {
                 databaseEnabled = true
                 allowFileAccess = true
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                // CEIR TEST: UA mode A/B/C from prefs (default A = shipped method)
-                val prefs = getSharedPreferences("ceir_test", MODE_PRIVATE)
-                uaMode = "A"
                 val defaultUA = userAgentString
-                chromeUA = uaForMode(uaMode, defaultUA)
+                chromeUA = defaultUA.replace("; wv", "")
                 userAgentString = chromeUA
-                Log.d("CEIR", "UA mode=$uaMode wv=${chromeUA.contains("; wv")}")
+                Log.d("CEIR", "UA wv=${chromeUA.contains("; wv")}")
             }
 
             android.webkit.CookieManager.getInstance().setAcceptCookie(true)
@@ -522,15 +512,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             Handler(Looper.getMainLooper()).postDelayed({ waitClearanceThenBoot(attempt + 1) }, 1000)
-        }
-    }
-
-    private fun logClearanceOnce() {
-        try {
-            val cookies = android.webkit.CookieManager.getInstance().getCookie("https://ceir.gov.mm")
-            testLog("clearance present=${cookies != null && cookies.contains("cf_clearance")} mode=$uaMode")
-        } catch (e: Exception) {
-            Log.d("CEIR", "cf_clearance check failed")
         }
     }
 
@@ -842,13 +823,13 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun onResult(json: String) {
-            mark("run_end", "\"outcome\":\"ok\""); testLog("result ok mode=$uaMode elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms")
+            mark("run_end", "\"outcome\":\"ok\""); testLog("result ok elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms")
             runOnUiThread { onResultReceived(json) }
         }
 
         @JavascriptInterface
         fun onError(message: String) {
-            testLog("result error mode=$uaMode elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms msg=$message")
+            testLog("result error elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms msg=$message")
             // content.js က overlay မှာ error card ပြပြီးသား — native loading ပဲ ဖျောက်
             runOnUiThread {
                 stopLoadingBarAnimation()

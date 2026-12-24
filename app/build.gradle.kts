@@ -12,8 +12,8 @@ android {
         applicationId = "com.myokooo.ceir.test"
         minSdk = 24
         targetSdk = 34
-        versionCode = 30
-        versionName = "3.9"
+        versionCode = 31
+        versionName = "4.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
         // Supabase — build-time secrets (env SUPABASE_URL / SUPABASE_KEY, or gradle property)
@@ -55,7 +55,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { viewBinding = true; buildConfig = true }
+    buildFeatures { buildConfig = true }
 
     packaging {
         resources {
@@ -79,18 +79,15 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.8.2")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("com.google.android.material:material:1.11.0")
-    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
 
     // ============================================================
     // Material 3 — CardView
     // ============================================================
-    implementation("androidx.cardview:cardview:1.0.0")
 
     // ============================================================
     // Lifecycle & Coroutines
     // ============================================================
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 
     // ============================================================
@@ -124,7 +121,6 @@ dependencies {
     // ============================================================
     // DataStore
     // ============================================================
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
 
     // ============================================================
     // HTTP Client — Supabase REST API
