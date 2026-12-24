@@ -21,6 +21,7 @@
 
     <!-- Header -->
     <LinearLayout
+        android:id="@+id/headerLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -58,6 +59,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
+        android:id="@+id/subtitleText"
         android:text="Developed by ဖီးနစ် (ထူးကြီး)"
         android:textColor="#71717A"
         android:textSize="13sp"
@@ -73,6 +75,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
+        android:id="@+id/tabsLayout"
         android:background="@drawable/bg_toggle_container_dark"
         android:padding="4dp"
         android:layout_marginTop="12dp">
@@ -121,8 +124,7 @@
     <FrameLayout
         android:id="@+id/cameraFrame"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="198dp"
         android:minHeight="150dp"
         android:layout_marginTop="12dp"
         android:background="@drawable/bg_camera_card_dark"
@@ -187,10 +189,10 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
             android:visibility="gone"
-            android:layout_marginBottom="14dp"
+            android:layout_marginBottom="8dp"
             android:background="@drawable/bg_hint_pill_dark"
             android:paddingHorizontal="14dp"
-            android:paddingVertical="7dp"
+            android:paddingVertical="4dp"
             android:text="IMEI ကို band ထဲမှာ ထားပါ"
             android:textColor="#F5F5F4"
             android:textSize="12sp"
@@ -261,6 +263,7 @@
                 android:textStyle="bold"
                 android:textSize="12sp"
                 android:background="@drawable/bg_btn_copy_tint"
+                android:backgroundTint="@null"
                 android:stateListAnimator="@null"
             android:singleLine="true"
             app:autoSizeTextType="uniform"
@@ -299,7 +302,7 @@
                 android:layout_width="0dp"
                 android:layout_height="36dp"
                 android:layout_weight="1"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="8dp"
                 android:hint="IMEI ရိုက်ထည့်ပါ"
                 android:textColorHint="#52525B"
                 android:inputType="number"
@@ -330,6 +333,7 @@
                 android:textStyle="bold"
                 android:textSize="12sp"
                 android:background="@drawable/bg_btn_copy_tint"
+                android:backgroundTint="@null"
                 android:stateListAnimator="@null"
             android:singleLine="true"
             app:autoSizeTextType="uniform"
@@ -368,7 +372,7 @@
                 android:layout_width="0dp"
                 android:layout_height="36dp"
                 android:layout_weight="1"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="8dp"
                 android:hint="IMEI ရိုက်ထည့်ပါ"
                 android:textColorHint="#52525B"
                 android:inputType="number"
@@ -399,6 +403,7 @@
                 android:textStyle="bold"
                 android:textSize="12sp"
                 android:background="@drawable/bg_btn_copy_tint"
+                android:backgroundTint="@null"
                 android:stateListAnimator="@null"
             android:singleLine="true"
             app:autoSizeTextType="uniform"
@@ -444,6 +449,7 @@
 
     <!-- History / Reset: quiet secondary -->
     <LinearLayout
+        android:id="@+id/bottomRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
