@@ -55,7 +55,7 @@ function parseImeis(a,b){
   [a,b].forEach(function(x){var ms=String(x||'').match(/\d{15}/g)||[];ms.forEach(function(m){if(!seen[m]&&out.length<2){seen[m]=1;out.push(m);}});});
   return out;
 }
-function savePaystate(){try{if(__cxr_state&&__cxr_state.declarationHash)lsSet('__CEIR_V108_PAYSTATE__',JSON.stringify({declarationId:__cxr_state.declarationId,declarationHash:__cxr_state.declarationHash,amount:__cxr_state.amount,currency:__cxr_state.currency,applicant:__cxr_state.applicant,imeis:__cxr_state.imeis,mixed:!!__cxr_state.mixed,expiry:__cxr_state.expiry||'',fromIdCheck:!!(__cxr_state.applicant&&__cxr_state.applicant.fromIdCheck),savedAt:Date.now()}));}catch(e){}}
+function savePaystate(){try{if(__cxr_state&&__cxr_state.declarationHash)lsSet('__CEIR_V108_PAYSTATE__',JSON.stringify({declarationId:__cxr_state.declarationId,declarationHash:__cxr_state.declarationHash,amount:__cxr_state.amount,currency:__cxr_state.currency,applicant:__cxr_state.applicant,imeis:__cxr_state.imeis,mixed:!!__cxr_state.mixed,expiry:__cxr_state.expiry||'',collectingSum:__cxr_state.collectingSum||null,basePriceSum:__cxr_state.basePriceSum!=null?__cxr_state.basePriceSum:null,idCheckAt:__cxr_state.idCheckAt||0,fromIdCheck:!!(__cxr_state.applicant&&__cxr_state.applicant.fromIdCheck),savedAt:Date.now()}));}catch(e){}}
 function loadPaystate(){try{var j=JSON.parse(lsGet('__CEIR_V108_PAYSTATE__')||'null');if(j&&j.declarationHash&&Date.now()-(j.savedAt||0)<24*3600*1000)return j;if(j)lsDel('__CEIR_V108_PAYSTATE__');}catch(e){}return null;}
 var __clearanceWarmupP = null;
 function clearanceWarmup(){
@@ -340,7 +340,7 @@ function ensureWidgetSlotInner(action, slot) {
         var wid = window.turnstile.render(holder, {
           sitekey: key, action: action,
           theme: (window.__cxr_isDark && window.__cxr_isDark()) ? 'dark' : 'light', appearance: 'always', execution: (action === 'application' ? 'render' : 'execute'), size: 'normal',
-          callback: function (t) { mark('t_token_ok', { widget_id: k, token_len: String(t||'').length }); setChip('cxr-chip-ts', '✓ Turnstile', true); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); else if (action === 'application' && t) { tsPreTokenByKey[k] = { token: t, at: Date.now() }; mark('t_idcheck_token_ready', {}); } },
+          callback: function (t) { try { setLoadMsg(''); } catch (e) {} mark('t_token_ok', { widget_id: k, token_len: String(t||'').length }); setChip('cxr-chip-ts', '✓ Turnstile', true); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); else if (action === 'application' && t) { tsPreTokenByKey[k] = { token: t, at: Date.now() }; mark('t_idcheck_token_ready', {}); } },
           'before-interactive-callback': function () {
             console.log('[CEIR] turnstile interaction needed action=' + action + ' slot=' + slot);
             mark('t_clearance_tap', { required: false, widget_id: k, note: 'turnstile-manual' });
@@ -363,12 +363,18 @@ function tokenForSlot(action, slot) {
   var k = wkey(action, slot);
   if (action === 'application') {
     var pre = tsPreTokenByKey[k];
-    if (pre && pre.token && Date.now() - pre.at < 240000) {
+    if (pre && pre.token && Date.now() - pre.at < 290000) {
       delete tsPreTokenByKey[k];
       mark('t_idcheck_token_use', { pre: true });
       return Promise.resolve(pre.token);
     }
     delete tsPreTokenByKey[k];
+  }
+  var wid0 = tsWidgets[k];
+  if (wid0 != null && window.turnstile && window.turnstile.getResponse) {
+    try { var g0 = window.turnstile.getResponse(wid0) || '';
+      if (g0 && g0.length > 20) { mark('t_idcheck_token_use', { pre: true, solved: true }); try { setLoadMsg(''); } catch (e) {} return Promise.resolve(g0); }
+    } catch (e) {}
   }
   return new Promise(function (resolve, reject) {
     var wid = tsWidgets[k];
@@ -393,7 +399,7 @@ function tokenForSlot(action, slot) {
       try {
         var g = (window.turnstile && window.turnstile.getResponse)
           ? window.turnstile.getResponse(wid) : '';
-        if (g && g.length > 20 && g !== baseline) {
+        if (g && g.length > 20) {
           console.log('[CEIR] token-poll-hit action=' + action + ' slot=' + slot);
           finish(g);
         }
@@ -412,7 +418,6 @@ function tokenForSlot(action, slot) {
     // pending from open), only reset when a stale response exists.
     if (action === 'application') {
       mark('t_idcheck_token_use', { pre: false });
-      if (baseline) { try { window.turnstile.reset(wid); } catch (e) {} }
     } else {
       try { window.turnstile.reset(wid); } catch (e) {}
       setTimeout(function () {
@@ -492,7 +497,7 @@ function apiCall(method, path, body, preTokenP) {
       return apiFetch(method, path, token, body);
     }).then(function (res) {
       if (/captcha failed/i.test(res.text) && n < 3) return sleep(backoffMs(n)).then(function () { return attempt(n + 1, challengeRetried); });
-      if ((isChallengeHtml(res.text) || res.status === 403) && !challengeRetried) {
+      if ((isChallengeHtml(res.text) || res.status === 403) && !challengeRetried && !/EncryptedPayload/i.test(res.text || '')) {
         console.log('[CEIR] challenge/403, fresh-token retry once status=' + res.status);
         return sleep(backoffMs(n)).then(function () { return attempt(n + 1, true); });
       }
@@ -853,6 +858,7 @@ function renderPaid(list, opts) {
   }
   setHtml(headerHtml('check result')
     + '<div class="cxr-card cxr-paid"><div class="t">✅ Paid — Done</div>'
+    + (opts.idCheck ? '<div style="font-size:17px;font-weight:800;color:var(--green-text)">Success</div><div style="font-size:14px;color:var(--text);margin:4px 0 10px">Your application has been already paid.</div>' : '')
     + '<div style="font-size:15px"><span style="color:var(--muted);font-size:13px;font-weight:600">Brand</span> '
     + '<span style="color:var(--accent);font-weight:800">' + esc(b) + '</span>'
     + '&nbsp;&nbsp;<span style="color:var(--muted);font-size:13px;font-weight:600">Model</span> '
@@ -1564,6 +1570,8 @@ window.__cxr_submitRegister = function (btn) {
     __cxr_state.declarationHash = reg.DeclarationHash || reg.declarationHash || j.DeclarationHash || '';
     __cxr_state.amount = reg.amount != null ? reg.amount : '';
     __cxr_state.currency = reg.Currency || reg.currency || 'MMK';
+    __cxr_state.collectingSum = reg.collectingSum || j.collectingSum || null;
+    __cxr_state.basePriceSum = reg.basePriceSum != null ? reg.basePriceSum : (j.basePriceSum != null ? j.basePriceSum : null);
     mark('t_register_ok', { has_hash: !!__cxr_state.declarationHash });
     if (__cxr_state.mixed) {
       if (!__cxr_state.declarationHash) throw new Error('DeclarationHash မရှိ — mixed ဆက်မရဘူး');
@@ -1630,6 +1638,27 @@ function renderDone() {
 function kvHtml(k, v) {
   return '<div class="cxr-kv"><span class="k">' + esc(k) + '</span><span class="v">' + esc(v == null || v === '' ? '—' : v) + '</span></div>';
 }
+
+function fmtAmt(n){var v=Number(String(n==null?'':n).replace(/,/g,''));if(!isFinite(v))return String(n==null?'':n);return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+function numWords(n){var v=Math.round(Number(String(n==null?'':n).replace(/,/g,'')));if(!isFinite(v))return '';if(v===0)return 'Zero';var ones=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];var tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];function under1000(x){var out=[];if(x>=100){out.push(ones[Math.floor(x/100)]+' Hundred');x%=100;}if(x>=20){out.push(tens[Math.floor(x/10)]);x%=10;}if(x>0)out.push(ones[x]);return out.join(' ');}var scales=[[1000000000,'Billion'],[1000000,'Million'],[1000,'Thousand']];var parts=[];for(var i=0;i<scales.length;i++){if(v>=scales[i][0]){parts.push(under1000(Math.floor(v/scales[i][0]))+' '+scales[i][1]);v%=scales[i][0];}}if(v>0)parts.push(under1000(v));return parts.join(' ');}
+window.__cxr_numWords=numWords;window.__cxr_fmtAmt=fmtAmt;
+function breakdownRows(cs){if(!cs||!cs.length)return null;var map={};cs.forEach(function(x){if(x&&x.collectingType!=null)map[String(x.collectingType).toUpperCase()]=x.amount;});var defs=[['COMMERCIAL_TAX','Commercial Tax'],['CUSTOMS_DUTY','Customs Duty'],['REDEMPTION_FINE','Redemption Fine for non-licensed import']];var rows=[];defs.forEach(function(d){if(map[d[0]]!=null&&isFinite(Number(map[d[0]])))rows.push({label:d[1],amount:map[d[0]]});});return rows.length?rows:null;}
+function breakdownHtml(did,amt,cur){
+  var rows=breakdownRows(__cxr_state.collectingSum);if(!rows)return '';
+  var h='<h3 style="font-size:20px">Calculation</h3>';
+  if(__cxr_state.basePriceSum!=null&&isFinite(Number(__cxr_state.basePriceSum)))h+='<div style="font-size:14px;color:var(--muted);margin:0 0 12px">Based on WTO Valuation Agreement, the valuation of mobile handsets shall be calculated and assessed as the custom value '+esc(String(Math.round(Number(__cxr_state.basePriceSum))))+' MMK</div>';
+  h+='<div style="font-size:12px;font-weight:700;color:var(--muted)">Application ID</div>'
+    +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0"><span style="font-size:17px;color:var(--decl-id)">'+esc(did)+'</span>'
+    +'<button class="cxr-copy" style="background:var(--input-bg);border:2px solid var(--pay-border);color:var(--amount);padding:8px 18px;border-radius:12px" onclick="__cxr_copyDecl(this)">📋 Copy</button></div>'
+    +'<div style="color:var(--done-red);font-weight:700;margin:6px 0 14px">Keep your Application ID: '+esc(did)+'</div>';
+  rows.forEach(function(r){h+='<div style="font-size:13px;color:var(--muted);font-weight:700">'+esc(r.label)+'</div>'
+    +'<div style="font-size:26px;font-weight:800;color:var(--text)">'+esc(fmtAmt(r.amount))+' MMK</div>'
+    +'<div style="font-size:13px;color:var(--muted);margin:0 0 12px">'+esc(numWords(r.amount))+'</div>';});
+  h+='<div style="font-size:13px;color:var(--muted);font-weight:700">Total Tax Amount</div>'
+    +'<div style="font-size:36px;font-weight:800;color:var(--amount)">'+esc(fmtAmt(amt))+' '+esc(cur)+'</div>'
+    +'<div style="font-size:13px;color:var(--muted);margin:0 0 14px">'+esc(numWords(amt))+'</div>';
+  return h;
+}
 function renderDeclaration(reg) {
   reg = reg || {};
   var did = reg.DeclarationID || reg.declarationId || __cxr_state.declarationId || '';
@@ -1638,15 +1667,19 @@ function renderDeclaration(reg) {
   __cxr_state.declarationId = did; __cxr_state.amount = amt; __cxr_state.currency = cur;
   savePaystate();
   lsSet('__CEIR_V108_RESUME_INTENT__', JSON.stringify({ step: 'pay', at: Date.now() }));
+  if (reg.collectingSum) __cxr_state.collectingSum = reg.collectingSum;
+  if (reg.basePriceSum != null) __cxr_state.basePriceSum = reg.basePriceSum;
+  savePaystate();
+  var bd = breakdownHtml(did, amt, cur);
   setHtml(headerHtml('declaration')
     + '<div class="cxr-card" style="background:var(--pay-bg);border:2px solid var(--pay-border)">'
-    + '<h3>💳 Declaration / Pay</h3>'
+    + (bd ? bd : '<h3>💳 Declaration / Pay</h3>'
     + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:17px;color:var(--decl-id)">' + esc(did) + '</span>'
     + '<button class="cxr-copy" style="background:var(--input-bg);border:2px solid var(--pay-border);color:var(--amount);padding:8px 18px;border-radius:12px" onclick="__cxr_copyDecl(this)">📋 Copy</button></div>'
-    + '<div style="font-size:40px;font-weight:800;color:var(--amount);margin:14px 0">' + esc(amt) + ' ' + esc(cur) + '</div>'
+    + '<div style="font-size:40px;font-weight:800;color:var(--amount);margin:14px 0">' + esc(fmtAmt(amt)) + ' ' + esc(cur) + '</div>')
     + '<div id="cxr-ts-slot"></div>'
     + '<div id="pay-err"></div>'
-    + '<button id="cxr-pay-btn" class="cxr-btn" style="background:#16A34A;color:#fff;font-size:17px" onclick="__cxr_pay(this)">Pay ' + esc(amt) + ' ' + esc(cur) + ' →</button>'
+    + '<button id="cxr-pay-btn" class="cxr-btn" style="background:#16A34A;color:#fff;font-size:17px" onclick="__cxr_pay(this)">Pay ' + esc(fmtAmt(amt)) + ' ' + esc(cur) + ' →</button>'
     + '</div>' + buttonsHtml() + creditHtml());
 }
 window.__cxr_copyDecl = function (btn) {
@@ -1681,7 +1714,7 @@ window.__cxr_pay = function (btn) {
   function phubOnce() {
     return apiCall('POST', '/openapi/API/phub/payment?declarationHash=' + encodeURIComponent(hash), phubApplicant);
   }
-  var recheckP = applicant.fromIdCheck && __cxr_state.declarationId
+  var recheckP = applicant.fromIdCheck && __cxr_state.declarationId && !(__cxr_state.idCheckAt && Date.now() - __cxr_state.idCheckAt < 300000)
     ? apiJSON('GET', '/openapi/API/IMEI/RegistrationStatus?DeclarationID=' + encodeURIComponent(__cxr_state.declarationId), null)
         .then(function (sr) {
           var srs = sr.json && (sr.json.RequestStatus || sr.json.requestStatus);
@@ -1711,11 +1744,9 @@ window.__cxr_pay = function (btn) {
       irdForm.submit();
     } catch (e) { throw new Error('IRD portal မရ'); }
     mark('t_pay_ird_portal', {});
-    if (applicant.fromIdCheck) {
-      var pb = btn || document.getElementById('cxr-pay-btn');
-      if (pb) { pb.disabled = true; pb.textContent = 'IRD ဖွင့်ပြီး — ID ပြန်စစ်ပါ'; }
-      __busy.pay = true;
-    } else { restore(); __busy.pay = false; }
+    var pb2 = btn || document.getElementById('cxr-pay-btn');
+    if (pb2) { pb2.disabled = true; pb2.textContent = 'IRD ဖွင့်လိုက်ပါပြီ'; }
+    __busy.pay = true;
   }).catch(function (e) {
     restore(); __busy.pay = false;
     mark('t_pay_err', {});
@@ -1789,6 +1820,9 @@ window.__cxr_idCheckSubmit = function (btn) {
     __cxr_state.currency = 'MMK';
     __cxr_state.imeis = imeis;
     __cxr_state.expiry = expiry;
+    __cxr_state.collectingSum = rs.collectingSum || null;
+    __cxr_state.basePriceSum = rs.basePriceSum != null ? rs.basePriceSum : null;
+    __cxr_state.idCheckAt = Date.now();
     if (branch === 'unknown') throw new Error('Status မသိသေးဘူး (' + bs + ') — ဆက်မလုပ်ဘူး');
     if (branch === 'paid') {
       restore(); __busy.idCheck = false;
@@ -1805,8 +1839,12 @@ window.__cxr_idCheckSubmit = function (btn) {
       var exp = Date.parse(expiry);
       if (!isNaN(exp) && exp < Date.now()) throw new Error('Application ID သက်တမ်းကုန်ပြီ (' + expiry + ')');
     }
-    // pay: applicant by hash, then existing phub -> IRD form submit
-    return apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(hash), null)
+    // pay: applicant by hash only if ID response applicant incomplete
+    var ra0 = rs.applicant || {};
+    var appP = (ra0.fullName && ra0.phone && ra0.taxOfficeCode)
+      ? Promise.resolve({ json: { applicant: ra0 } })
+      : apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(hash), null);
+    return appP
       .then(function (ar) {
         var ga = (ar.json && (ar.json.applicant || ar.json)) || {};
         var ra = rs.applicant || {};
@@ -1861,7 +1899,7 @@ setTimeout(function () {
   }
   __cxr_state = { list: [], info: {}, imeis: ps.imeis || [], applicant: ps.applicant || {},
     declarationId: ps.declarationId, declarationHash: ps.declarationHash,
-    amount: ps.amount, currency: ps.currency, mixed: !!ps.mixed, expiry: ps.expiry || '' };
+    amount: ps.amount, currency: ps.currency, mixed: !!ps.mixed, expiry: ps.expiry || '', collectingSum: ps.collectingSum || null, basePriceSum: ps.basePriceSum != null ? ps.basePriceSum : null, idCheckAt: ps.idCheckAt || 0 };
   console.log('[CEIR] paystate resume declaration shown');
   renderDeclaration({});
 }, 1200);
