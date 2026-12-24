@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.view.Gravity
 import android.os.Bundle
 import android.util.Log
 import android.text.Editable
@@ -331,9 +333,10 @@ class ScannerActivity : AppCompatActivity() {
      */
     private fun setCameraSize(expanded: Boolean) {
         val lp = cameraFrame.layoutParams as LinearLayout.LayoutParams
-        val dp = resources.displayMetrics.density
-        lp.height = (150 * dp).toInt()
-        lp.weight = 0f
+        // vc34: camera takes all leftover height (no bottom gap);
+        // minHeight 150dp in layout keeps keyboard/small-screen scroll sane.
+        lp.height = 0
+        lp.weight = 1f
         cameraFrame.layoutParams = lp
     }
 
@@ -830,12 +833,33 @@ class ScannerActivity : AppCompatActivity() {
             currentFocus?.clearFocus()
         } catch (_: Exception) {}
     }
+    // vc34: empty box = hint 'IMEI ရိုက်ထည့်ပါ' Noto Sans Myanmar (system
+    // Myanmar fallback) Regular 12sp, centered between IMEI pill and COPY.
+    // Typed/scanned digits = mono bold start-aligned autosize as before.
+    private fun styleImeiBox(box: EditText) {
+        if (box.text.isEmpty()) {
+            box.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+            box.typeface = Typeface.DEFAULT
+            box.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+            box.gravity = Gravity.CENTER
+        } else {
+            box.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            box.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            val f = DensityUtils.screenFactor(this)
+            box.setAutoSizeTextTypeUniformWithConfiguration(
+                minOf(8, (10 * f).toInt()).coerceAtLeast(1), (14 * f).toInt().coerceAtLeast(9),
+                1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+    }
     private fun setupManualInput() {
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) { updateInputState() }
+            override fun afterTextChanged(s: Editable?) {
+                styleImeiBox(imei1Text); styleImeiBox(imei2Text); updateInputState()
+            }
         }
+        styleImeiBox(imei1Text); styleImeiBox(imei2Text)
         imei1Text.addTextChangedListener(watcher); imei2Text.addTextChangedListener(watcher)
         imei1Text.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_NEXT) { imei2Text.requestFocus(); true } else false }
