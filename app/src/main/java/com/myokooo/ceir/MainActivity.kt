@@ -170,6 +170,11 @@ class MainActivity : AppCompatActivity() {
             loadingPanel = findViewById(R.id.loadingPanel)
             loadingText = findViewById(R.id.loadingText)
             logText = findViewById(R.id.logText)
+            try {
+                val marker = getSharedPreferences("ceir_marker", MODE_PRIVATE)
+                    .getString("last_marker", null)
+                if (!marker.isNullOrBlank()) testLog(marker)
+            } catch (_: Exception) {}
             logText.setOnClickListener { copyToClipboard(allLogText()) }
             val logScroll = findViewById<ScrollView>(R.id.logScroll)
             val logShowBtn = findViewById<android.widget.TextView>(R.id.logShowBtn)
