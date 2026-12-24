@@ -12,8 +12,8 @@ android {
         applicationId = "com.myokooo.ceir.test"
         minSdk = 24
         targetSdk = 34
-        versionCode = 27
-        versionName = "3.6"
+        versionCode = 28
+        versionName = "3.7"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
         // Supabase — build-time secrets (env SUPABASE_URL / SUPABASE_KEY, or gradle property)

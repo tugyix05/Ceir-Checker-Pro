@@ -55,7 +55,7 @@ function parseImeis(a,b){
   [a,b].forEach(function(x){var ms=String(x||'').match(/\d{15}/g)||[];ms.forEach(function(m){if(!seen[m]&&out.length<2){seen[m]=1;out.push(m);}});});
   return out;
 }
-function savePaystate(){try{if(__cxr_state&&__cxr_state.declarationHash)lsSet('__CEIR_V108_PAYSTATE__',JSON.stringify({declarationId:__cxr_state.declarationId,declarationHash:__cxr_state.declarationHash,amount:__cxr_state.amount,currency:__cxr_state.currency,applicant:__cxr_state.applicant,imeis:__cxr_state.imeis,mixed:!!__cxr_state.mixed,savedAt:Date.now()}));}catch(e){}}
+function savePaystate(){try{if(__cxr_state&&__cxr_state.declarationHash)lsSet('__CEIR_V108_PAYSTATE__',JSON.stringify({declarationId:__cxr_state.declarationId,declarationHash:__cxr_state.declarationHash,amount:__cxr_state.amount,currency:__cxr_state.currency,applicant:__cxr_state.applicant,imeis:__cxr_state.imeis,mixed:!!__cxr_state.mixed,expiry:__cxr_state.expiry||'',fromIdCheck:!!(__cxr_state.applicant&&__cxr_state.applicant.fromIdCheck),savedAt:Date.now()}));}catch(e){}}
 function loadPaystate(){try{var j=JSON.parse(lsGet('__CEIR_V108_PAYSTATE__')||'null');if(j&&j.declarationHash&&Date.now()-(j.savedAt||0)<24*3600*1000)return j;if(j)lsDel('__CEIR_V108_PAYSTATE__');}catch(e){}return null;}
 var __clearanceWarmupP = null;
 function clearanceWarmup(){
@@ -312,7 +312,11 @@ function ensureWidgetSlot(action, slot) {
 function ensureWidgetSlotInner(action, slot) {
   var k = wkey(action, slot);
   return new Promise(function (resolve) {
-    if (tsWidgets[k] != null) { resolve(true); return; }
+    if (tsWidgets[k] != null) {
+      var h0 = tsHolders[k]; var slot0 = document.getElementById('cxr-ts-slot');
+      if (h0 && h0.isConnected && (!slot0 || h0.parentNode === slot0)) { resolve(true); return; }
+      forgetWidgetSlot(action, slot);
+    }
     // After a self-heal, give the site up to 5s to render a fresh hooked
     // key before falling back to findSitekeyAsync (hardcoded per-action).
     var cool = __widgetFailAt[k] && (Date.now() - __widgetFailAt[k] < 60000);
@@ -653,7 +657,7 @@ function verifyEachSingle(imeis) {
   console.log('[CEIR] stage: verify-start n=' + imeis.length);
   return verifyAll(imeis, 1).then(function (list) { console.log('[CEIR] stage: verify-done'); return list; });
 }
-function progress(m) { try { Android.onProgress(m); } catch (e) {} }
+function progress(m) { if (window.__cxr_idMode) return; try { Android.onProgress(m); } catch (e) {} }
 function shortImei(im) {
   return im && im.length >= 15 ? im.slice(0, 8) + ' ' + im.slice(8) : (im || '');
 }
@@ -784,7 +788,7 @@ window.__cxr_copyDiag = function (btn) {
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(done, function () {}); }
   } catch (e) {}
 };
-window.__cxr_back = function () { try { Android.goBack(); } catch (e) {} };
+window.__cxr_back = function () { window.__cxr_idMode = false; try { Android.goBack(); } catch (e) {} };
 window.__cxr_retry = function () { try { Android.retryCheck(); } catch (e) {} };
 function buttonsHtml() { return ''; }
 
@@ -820,19 +824,40 @@ function statusHeadHtml(list) {
     + (b ? '<button class="cxr-copy" onclick="__cxr_copyBoth(this,\'' + esc(a) + '\',\'' + esc(b) + '\')">📋 Copy both</button>' : '') + '</div>';
 }
 
-function renderPaid(list) {
+window.__cxr_copyAll = function (btn) {
+  try { Android.copyText((window.__cxr_paidImeis || []).join('\n')); } catch (e) {}
+  btn.textContent = '✓ Copied';
+  setTimeout(function () { btn.textContent = '📋 Copy all'; }, 1500);
+};
+function renderPaid(list, opts) {
+  opts = opts || {};
   var first = list[0] || {};
+  var dev0 = (opts.devices && opts.devices[0]) || {};
   var t = tacLookup(first.IMEI || '');
-  var b = (t && t.brand) || '—';
-  var m = (t && t.model) || '—';
-  var cols = list.map(function (r, i) { return statusColHtml(r, i, false); }).join('');
+  var b = dev0.brand || (t && t.brand) || '—';
+  var m = dev0.model || (t && t.model) || '—';
+  var cols, head;
+  if (opts.idCheck) {
+    window.__cxr_paidImeis = list.map(function (r) { return r.IMEI || ''; }).filter(Boolean);
+    cols = list.map(function (r, i) {
+      return '<div><div class="cxr-imei">IMEI ' + (i + 1) + '<br><code>' + esc(shortImei(r.IMEI || '')) + '</code></div>'
+        + '<div class="cxr-srow"><div class="sk">Tax Payment</div><div>' + badge('✓ Paid', 'green') + '</div></div></div>';
+    }).join('');
+    head = '<div class="cxr-chead"><h3>📊 Status</h3>'
+      + '<button class="cxr-copy" onclick="__cxr_copyAll(this)">📋 Copy all</button></div>'
+      + (opts.declarationId ? '<div class="cxr-kv"><span class="k">Application ID</span><span class="v">' + esc(opts.declarationId)
+        + ' <button class="cxr-copy" onclick="__cxr_copyDecl(this)">📋 Copy</button></span></div>' : '');
+  } else {
+    cols = list.map(function (r, i) { return statusColHtml(r, i, false); }).join('');
+    head = statusHeadHtml(list);
+  }
   setHtml(headerHtml('check result')
     + '<div class="cxr-card cxr-paid"><div class="t">✅ Paid — Done</div>'
     + '<div style="font-size:15px"><span style="color:var(--muted);font-size:13px;font-weight:600">Brand</span> '
     + '<span style="color:var(--accent);font-weight:800">' + esc(b) + '</span>'
     + '&nbsp;&nbsp;<span style="color:var(--muted);font-size:13px;font-weight:600">Model</span> '
     + '<span style="color:var(--accent);font-weight:800">' + esc(m) + '</span></div></div>'
-    + '<div class="cxr-card">' + statusHeadHtml(list) + '<div class="cxr-grid2">' + cols + '</div></div>'
+    + '<div class="cxr-card">' + head + '<div class="cxr-grid2">' + cols + '</div></div>'
     + buttonsHtml() + creditHtml());
 }
 
@@ -859,6 +884,7 @@ function renderError(msg, diagText, retryFn) {
 // ---------------- main check flow ----------------
 var checkRunning = false;
 window.receiveImeis = function (imei1, imei2) {
+  window.__cxr_idMode = false;
   if (checkRunning) return;
   checkRunning = true;
   doCheck(imei1, imei2).catch(function (e) {
@@ -1640,16 +1666,17 @@ window.__cxr_pay = function (btn) {
   var phubApplicant = {
     id: applicant.id != null ? applicant.id : null,
     requestId: applicant.requestId != null ? applicant.requestId : null,
-    taxpayerType: 'Individual', isForeigner: false, tin: null,
-    nationalId: applicant.nationalId != null ? applicant.nationalId : '',
-    fullName: applicant.fullName != null ? applicant.fullName : '',
-    birthday: applicant.birthday != null ? applicant.birthday : '',
-    address: applicant.address != null ? applicant.address : '',
-    email: applicant.email != null ? applicant.email : (applicant.fromIdCheck ? null : ''),
-    phone: applicant.phone != null ? applicant.phone : '',
+    taxpayerType: applicant.fromIdCheck && applicant.taxpayerType ? applicant.taxpayerType : 'Individual',
+    isForeigner: applicant.fromIdCheck && typeof applicant.isForeigner === 'boolean' ? applicant.isForeigner : false, tin: null,
+    nationalId: applicant.nationalId ? applicant.nationalId : (applicant.fromIdCheck ? null : ''),
+    fullName: applicant.fullName ? applicant.fullName : (applicant.fromIdCheck ? null : ''),
+    birthday: applicant.birthday ? applicant.birthday : (applicant.fromIdCheck ? null : ''),
+    address: applicant.address ? applicant.address : (applicant.fromIdCheck ? null : ''),
+    email: applicant.email ? applicant.email : (applicant.fromIdCheck ? null : ''),
+    phone: applicant.phone ? applicant.phone : (applicant.fromIdCheck ? null : ''),
     regionCode: null, townshipCode: null, uin: null,
-    taxOfficeDivision: applicant.taxOfficeDivision != null ? applicant.taxOfficeDivision : null,
-    taxOfficeCode: applicant.taxOfficeCode != null ? applicant.taxOfficeCode : ''
+    taxOfficeDivision: applicant.taxOfficeDivision ? applicant.taxOfficeDivision : null,
+    taxOfficeCode: applicant.taxOfficeCode ? applicant.taxOfficeCode : (applicant.fromIdCheck ? null : '')
   };
   function phubOnce() {
     return apiCall('POST', '/openapi/API/phub/payment?declarationHash=' + encodeURIComponent(hash), phubApplicant);
@@ -1675,7 +1702,11 @@ window.__cxr_pay = function (btn) {
       irdForm.submit();
     } catch (e) { throw new Error('IRD portal မရ'); }
     mark('t_pay_ird_portal', {});
-    restore(); __busy.pay = false;
+    if (applicant.fromIdCheck) {
+      var pb = btn || document.getElementById('cxr-pay-btn');
+      if (pb) { pb.disabled = true; pb.textContent = 'IRD ဖွင့်ပြီး — ID ပြန်စစ်ပါ'; }
+      __busy.pay = true;
+    } else { restore(); __busy.pay = false; }
   }).catch(function (e) {
     restore(); __busy.pay = false;
     mark('t_pay_err', {});
@@ -1691,6 +1722,7 @@ window.__cxr_idCheckStart = function () {
   setHtml(headerHtml('id check')
     + '<div class="cxr-card"><h3>🔎 Check by Application ID</h3>'
     + '<div id="cxr-ts-slot"></div>'
+    + '<div id="cxr-loadmsg" style="font-size:12px;color:var(--muted);text-align:center">checkbox ပေါ်ရင် နှိပ်ပေးပါ</div>'
     + '<div style="font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 4px">Application ID</div>'
     + '<input id="f-app-id" type="text" placeholder="MM-CR-XXXXXXX" autocomplete="off" autocapitalize="characters" style="width:100%;box-sizing:border-box;height:50px;padding:0 12px;border:1.5px solid var(--border2);border-radius:12px;font-size:16px;background:var(--input-bg);color:var(--text)">'
     + '<div id="id-err"></div>'
@@ -1722,6 +1754,7 @@ window.__cxr_idCheckSubmit = function (btn) {
   var el = document.getElementById('f-app-id');
   var id = String(el ? el.value : '').trim().toUpperCase().replace(/\s+/g, '');
   if (!/^MM-CR-[A-Z0-9]{7,8}$/.test(id)) { inlineError('id-err', 'Invalid Application ID format (MM-CR-XXXXXXX)', null); return; }
+  window.__cxr_lastId = id;
   __busy.idCheck = true;
   var restore = busyBtn(btn || document.getElementById('cxr-id-btn'), 'Checking...');
   mark('t_idcheck_submit', {});
@@ -1747,12 +1780,13 @@ window.__cxr_idCheckSubmit = function (btn) {
     __cxr_state.amount = amount;
     __cxr_state.currency = 'MMK';
     __cxr_state.imeis = imeis;
+    __cxr_state.expiry = expiry;
     if (branch === 'unknown') throw new Error('Status မသိသေးဘူး (' + bs + ') — ဆက်မလုပ်ဘူး');
     if (branch === 'paid') {
       restore(); __busy.idCheck = false;
-      var list = imeis.map(function (x) { return { IMEI: x, paymentState: 'ACCUMULATION', blockState: 'UNBLOCKED' }; });
-      if (!list.length) list = [{ IMEI: '', paymentState: 'ACCUMULATION', blockState: 'UNBLOCKED' }];
-      renderPaid(list);
+      if (!imeis.length) throw new Error('Device မပါဘူး — Paid ပြလို့ မရဘူး');
+      var list = imeis.map(function (x) { return { IMEI: x }; });
+      renderPaid(list, { idCheck: true, declarationId: id, devices: devices });
       return null;
     }
     if (!hash) throw new Error('Declaration hash မပါ — ဆက်မရဘူး');
@@ -1780,6 +1814,8 @@ window.__cxr_idCheckSubmit = function (btn) {
     return apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(hash), null)
       .then(function (ar) {
         var a = (ar.json && (ar.json.applicant || ar.json)) || rs.applicant || {};
+        if (!a.fullName || !a.phone || !a.taxOfficeCode) throw new Error('Applicant အချက်အလက် မပြည့်ဘူး — Pay ဆက်မရဘူး');
+        if (amount === '' || amount == null || !(Number(amount) > 0)) throw new Error('Amount မပါဘူး — Pay ဆက်မရဘူး');
         a.fromIdCheck = true;
         __cxr_state.applicant = a;
         restore(); __busy.idCheck = false;
@@ -1789,8 +1825,15 @@ window.__cxr_idCheckSubmit = function (btn) {
     restore(); __busy.idCheck = false;
     mark('t_idcheck_err', {});
     if (!inlineError('id-err', 'ID Check မရဘူး: ' + ((e && e.message) || e), '__cxr_idCheckSubmit()'))
-      renderError('ID Check မရဘူး: ' + ((e && e.message) || e), null, '__cxr_retry()');
+      renderError('ID Check မရဘူး: ' + ((e && e.message) || e), null, '__cxr_idRetry()');
   });
+};
+
+window.__cxr_idRetry = function () {
+  var id = window.__cxr_lastId || '';
+  window.__cxr_idCheckStart();
+  var inp = document.getElementById('f-app-id');
+  if (inp && id) { inp.value = id; window.__cxr_idCheckSubmit(document.getElementById('cxr-id-btn')); }
 };
 
 // ---------------- boot ----------------
@@ -1810,9 +1853,15 @@ setTimeout(function () {
   if (!ps) return;
   var intent = null; try { intent = JSON.parse(lsGet('__CEIR_V108_RESUME_INTENT__') || 'null'); } catch (e) {}
   if (intent && Date.now() - (intent.at || 0) > 600000) lsDel('__CEIR_V108_RESUME_INTENT__');
+  if (ps.fromIdCheck) {
+    var exp2 = ps.expiry ? Date.parse(ps.expiry) : NaN;
+    if ((intent && Date.now() - (intent.at || 0) > 600000) || (!isNaN(exp2) && exp2 < Date.now())) {
+      lsDel('__CEIR_V108_PAYSTATE__'); lsDel('__CEIR_V108_RESUME_INTENT__'); return;
+    }
+  }
   __cxr_state = { list: [], info: {}, imeis: ps.imeis || [], applicant: ps.applicant || {},
     declarationId: ps.declarationId, declarationHash: ps.declarationHash,
-    amount: ps.amount, currency: ps.currency, mixed: !!ps.mixed };
+    amount: ps.amount, currency: ps.currency, mixed: !!ps.mixed, expiry: ps.expiry || '' };
   console.log('[CEIR] paystate resume declaration shown');
   renderDeclaration({});
 }, 1200);
