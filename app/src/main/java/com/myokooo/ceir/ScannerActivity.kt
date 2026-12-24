@@ -34,6 +34,7 @@ import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButton
 import com.myokooo.ceir.data.AppDatabase
 import com.myokooo.ceir.data.ScanEntity
 import com.myokooo.ceir.sync.SyncWorker
@@ -110,6 +111,11 @@ class ScannerActivity : AppCompatActivity() {
             copyBothBtn = findViewById(R.id.copyBothBtn)
             copyImei1Btn = findViewById(R.id.copyImei1Btn)
             copyImei2Btn = findViewById(R.id.copyImei2Btn)
+            // vc36: MaterialButton ignores android:backgroundTint; clear tint
+            // in code too so bg_btn_copy_tint renders its own #3A3005.
+            (copyBothBtn as? MaterialButton)?.backgroundTintList = null
+            (copyImei1Btn as? MaterialButton)?.backgroundTintList = null
+            (copyImei2Btn as? MaterialButton)?.backgroundTintList = null
             statusText = findViewById(R.id.statusText)
             modeBtn = findViewById(R.id.modeBtn)
             barcodeBtn = findViewById(R.id.barcodeBtn)
@@ -917,8 +923,10 @@ class ScannerActivity : AppCompatActivity() {
         box.gravity = Gravity.CENTER
         if (box.text.isEmpty()) {
             box.typeface = Typeface.DEFAULT
-            box.setAutoSizeTextTypeUniformWithConfiguration(
-                8, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            // vc36: hint fixed 12sp — autosize OFF first, then direct size,
+            // so uniform autosize cannot shrink the placeholder.
+            box.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+            box.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
         } else {
             box.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             val f = DensityUtils.screenFactor(this)
