@@ -1514,7 +1514,7 @@ window.__cxr_submitRegister = function (btn) {
     __cxr_state.declarationHash = reg.DeclarationHash || reg.declarationHash || j.DeclarationHash || '';
     __cxr_state.amount = reg.amount != null ? reg.amount : '';
     __cxr_state.currency = reg.Currency || reg.currency || 'MMK';
-    __cxr_state.collectingSum = reg.collectingSum || j.collectingSum || null;
+    __cxr_state.collectingSum = collectingFromReg(reg, j);
     __cxr_state.basePriceSum = reg.basePriceSum != null ? reg.basePriceSum : (j.basePriceSum != null ? j.basePriceSum : null);
     mark('t_register_ok', { has_hash: !!__cxr_state.declarationHash });
     if (__cxr_state.mixed) {
@@ -1576,6 +1576,27 @@ function renderDone() {
 function fmtAmt(n){var v=Number(String(n==null?'':n).replace(/,/g,''));if(!isFinite(v))return String(n==null?'':n);return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
 function numWords(n){var v=Math.round(Number(String(n==null?'':n).replace(/,/g,'')));if(!isFinite(v))return '';if(v===0)return 'Zero';var ones=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];var tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];function under1000(x){var out=[];if(x>=100){out.push(ones[Math.floor(x/100)]+' Hundred');x%=100;}if(x>=20){out.push(tens[Math.floor(x/10)]);x%=10;}if(x>0)out.push(ones[x]);return out.join(' ');}var scales=[[1000000000,'Billion'],[1000000,'Million'],[1000,'Thousand']];var parts=[];for(var i=0;i<scales.length;i++){if(v>=scales[i][0]){parts.push(under1000(Math.floor(v/scales[i][0]))+' '+scales[i][1]);v%=scales[i][0];}}if(v>0)parts.push(under1000(v));return parts.join(' ');}
 window.__cxr_numWords=numWords;window.__cxr_fmtAmt=fmtAmt;
+function collectingFromReg(reg, j) {
+  reg = reg || {}; j = j || {};
+  if (reg.collectingSum && reg.collectingSum.length) return reg.collectingSum;
+  if (j.collectingSum && j.collectingSum.length) return j.collectingSum;
+  var oc = reg.orderCalculation || j.orderCalculation || null;
+  var cc = oc && oc.collectingCalculations;
+  return (cc && cc.length) ? cc : null;
+}
+function mergeIdApplicant(ga, ra) {
+  ga = ga || {}; ra = ra || {};
+  var a = {};
+  ['id','requestId','taxpayerType','isForeigner','nationalId','fullName','birthday','address','email','phone','taxOfficeDivision','taxOfficeCode'].forEach(function (k) {
+    a[k] = (ga[k] != null && ga[k] !== '') ? ga[k] : ra[k];
+  });
+  a.fromIdCheck = true;
+  return a;
+}
+function logApplicantPresence(tag, a) {
+  a = a || {};
+  console.log('[CEIR] ' + tag + ' fullName=' + !!a.fullName + ' phone=' + !!a.phone + ' taxOfficeCode=' + !!a.taxOfficeCode + ' id=' + (a.id != null) + ' requestId=' + (a.requestId != null));
+}
 function breakdownRows(cs){if(!cs||!cs.length)return null;var map={};cs.forEach(function(x){if(x&&x.collectingType!=null)map[String(x.collectingType).toUpperCase()]=x.amount;});var defs=[['COMMERCIAL_TAX','Commercial Tax'],['CUSTOMS_DUTY','Customs Duty'],['REDEMPTION_FINE','Redemption Fine for non-licensed import']];var rows=[];defs.forEach(function(d){if(map[d[0]]!=null&&isFinite(Number(map[d[0]])))rows.push({label:d[1],amount:map[d[0]]});});return rows.length?rows:null;}
 function breakdownHtml(did,amt,cur){
   var rows=breakdownRows(__cxr_state.collectingSum);if(!rows)return '';
@@ -1601,7 +1622,7 @@ function renderDeclaration(reg) {
   __cxr_state.declarationId = did; __cxr_state.amount = amt; __cxr_state.currency = cur;
   savePaystate();
   lsSet('__CEIR_V108_RESUME_INTENT__', JSON.stringify({ step: 'pay', at: Date.now() }));
-  if (reg.collectingSum) __cxr_state.collectingSum = reg.collectingSum;
+  var __cs = collectingFromReg(reg, null); if (__cs) __cxr_state.collectingSum = __cs;
   if (reg.basePriceSum != null) __cxr_state.basePriceSum = reg.basePriceSum;
   savePaystate();
   var bd = breakdownHtml(did, amt, cur);
@@ -1629,7 +1650,7 @@ window.__cxr_pay = function (btn) {
   mark('t_pay_start', {});
   var applicant = __cxr_state.applicant || {};
   // local applicant as-is, ext order; tin/region/township/uin null, "" stays ""
-  var phubApplicant = {
+  function buildPhubApplicant(applicant) { return {
     id: applicant.id != null ? applicant.id : null,
     requestId: applicant.requestId != null ? applicant.requestId : null,
     taxpayerType: applicant.fromIdCheck && applicant.taxpayerType ? applicant.taxpayerType : 'Individual',
@@ -1643,9 +1664,9 @@ window.__cxr_pay = function (btn) {
     regionCode: null, townshipCode: null, uin: null,
     taxOfficeDivision: applicant.taxOfficeDivision ? applicant.taxOfficeDivision : null,
     taxOfficeCode: applicant.taxOfficeCode ? applicant.taxOfficeCode : (applicant.fromIdCheck ? null : '')
-  };
-  function phubOnce() {
-    return apiCall('POST', '/openapi/API/phub/payment?declarationHash=' + encodeURIComponent(hash), phubApplicant);
+  }; }
+  function phubOnce(app) {
+    return apiCall('POST', '/openapi/API/phub/payment?declarationHash=' + encodeURIComponent(hash), buildPhubApplicant(app || applicant));
   }
   var recheckP = applicant.fromIdCheck && __cxr_state.declarationId && !(__cxr_state.idCheckAt && Date.now() - __cxr_state.idCheckAt < 300000)
     ? apiJSON('GET', '/openapi/API/IMEI/RegistrationStatus?DeclarationID=' + encodeURIComponent(__cxr_state.declarationId), null)
@@ -1656,7 +1677,27 @@ window.__cxr_pay = function (btn) {
           if (sbs && sbs !== 'UNPAID') throw new Error('Status ပြောင်းသွားပြီ (' + sbs + ') — ID ပြန်စစ်ပါ');
         })
     : Promise.resolve();
-  recheckP.then(function () { return phubOnce(); }).then(function (r) {
+  var applicantP = recheckP.then(function () {
+    if (!applicant.fromIdCheck) return applicant;
+    // Dex-safe: applicant always fetched before phub; fetch fail never stops Pay.
+    return apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(hash), null)
+      .then(function (ar) {
+        var ga = (ar.json && (ar.json.applicant || ar.json)) || {};
+        if (!ar.ok || !Object.keys(ga).length) throw new Error('applicant fetch status ' + ar.status);
+        var merged = mergeIdApplicant(ga, applicant);
+        __cxr_state.applicant = merged;
+        savePaystate();
+        logApplicantPresence('pay-applicant-merged', merged);
+        return merged;
+      }, function (e) {
+        console.log('[CEIR] pay applicant fetch fail, rs fallback: ' + ((e && e.message) || e));
+        return applicant;
+      }).catch(function (e) {
+        console.log('[CEIR] pay applicant fetch fail, rs fallback: ' + ((e && e.message) || e));
+        return applicant;
+      });
+  });
+  applicantP.then(function (app) { return phubOnce(app); }).then(function (r) {
     var text = r.text || '';
     try { console.log('[CEIR] phub-response status=' + r.status + ' body=' + maskPersonal(text).slice(0, 600)); } catch (e) {}
     var m = text.match(/name=["']?EncryptedPayload["']?\s+value=["']([^"']+)["']/i);
@@ -1771,26 +1812,15 @@ window.__cxr_idCheckSubmit = function (btn) {
       var exp = Date.parse(expiry);
       if (!isNaN(exp) && exp < Date.now()) throw new Error('Application ID သက်တမ်းကုန်ပြီ (' + expiry + ')');
     }
-    // pay: applicant by hash only if ID response applicant incomplete
-    var ra0 = rs.applicant || {};
-    var appP = (ra0.fullName && ra0.phone && ra0.taxOfficeCode)
-      ? Promise.resolve({ json: { applicant: ra0 } })
-      : apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(hash), null);
-    return appP
-      .then(function (ar) {
-        var ga = (ar.json && (ar.json.applicant || ar.json)) || {};
-        var ra = rs.applicant || {};
-        var a = {};
-        ['id','requestId','taxpayerType','isForeigner','nationalId','fullName','birthday','address','email','phone','taxOfficeDivision','taxOfficeCode'].forEach(function (k) {
-          a[k] = (ga[k] != null && ga[k] !== '') ? ga[k] : ra[k];
-        });
-        if (!a.fullName || !a.phone || !a.taxOfficeCode) throw new Error('Applicant အချက်အလက် မပြည့်ဘူး — Pay ဆက်မရဘူး');
-        if (amount === '' || amount == null || !(Number(amount) > 0)) throw new Error('Amount မပါဘူး — Pay ဆက်မရဘူး');
-        a.fromIdCheck = true;
-        __cxr_state.applicant = a;
-        restore(); __busy.idCheck = false;
-        renderDeclaration({ DeclarationID: id, amount: amount, Currency: 'MMK' });
-      });
+    // pay: no applicant GET at check stage; applicant fetched at Pay tap.
+    if (amount === '' || amount == null || !(Number(amount) > 0)) throw new Error('Amount မပါဘူး — Pay ဆက်မရဘူး');
+    var a = mergeIdApplicant({}, rs.applicant || {});
+    if (!a.fullName && applicantName) a.fullName = applicantName;
+    logApplicantPresence('idcheck-applicant-presence', a);
+    __cxr_state.applicant = a;
+    restore(); __busy.idCheck = false;
+    renderDeclaration({ DeclarationID: id, amount: amount, Currency: 'MMK' });
+    return null;
   }).catch(function (e) {
     restore(); __busy.idCheck = false;
     mark('t_idcheck_err', {});
