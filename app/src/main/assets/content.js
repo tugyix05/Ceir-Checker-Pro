@@ -1681,7 +1681,16 @@ window.__cxr_pay = function (btn) {
   function phubOnce() {
     return apiCall('POST', '/openapi/API/phub/payment?declarationHash=' + encodeURIComponent(hash), phubApplicant);
   }
-  phubOnce().then(function (r) {
+  var recheckP = applicant.fromIdCheck && __cxr_state.declarationId
+    ? apiJSON('GET', '/openapi/API/IMEI/RegistrationStatus?DeclarationID=' + encodeURIComponent(__cxr_state.declarationId), null)
+        .then(function (sr) {
+          var srs = sr.json && (sr.json.RequestStatus || sr.json.requestStatus);
+          var sbs = srs ? String(srs.BusinessState || srs.businessState || '').toUpperCase() : '';
+          if (sbs === 'PAID') throw new Error('Declaration already PAID — ထပ် Pay မလုပ်ဘူး');
+          if (sbs && sbs !== 'UNPAID') throw new Error('Status ပြောင်းသွားပြီ (' + sbs + ') — ID ပြန်စစ်ပါ');
+        })
+    : Promise.resolve();
+  recheckP.then(function () { return phubOnce(); }).then(function (r) {
     var text = r.text || '';
     try { console.log('[CEIR] phub-response status=' + r.status + ' body=' + maskPersonal(text).slice(0, 600)); } catch (e) {}
     var m = text.match(/name=["']?EncryptedPayload["']?\s+value=["']([^"']+)["']/i);
@@ -1741,11 +1750,10 @@ window.__cxr_idCheckStart = function () {
   }).catch(function () { mark('t_idcheck_widget_render', { ok: false }); });
 };
 function idBranchOf(state, source) {
-  var bs = String(state || '').toUpperCase(), src = String(source || '').toUpperCase();
+  // Dex exact: source never decides branch. UNPAID=Pay, PAID=done, others stop.
+  var bs = String(state || '').toUpperCase();
   if (bs === 'PAID') return 'paid';
-  if (bs === 'APPROVED' && src === 'ADDITIONAL_INDIVIDUAL') return 'paid';
-  if (bs === 'PENDING' && src === 'ADDITIONAL_INDIVIDUAL') return 'evidence';
-  if (bs === 'PENDING' && src === 'LEGAL_INDIVIDUAL') return 'pay';
+  if (bs === 'UNPAID') return 'pay';
   return 'unknown';
 }
 window.__cxr_idBranchOf = idBranchOf;
@@ -1767,7 +1775,7 @@ window.__cxr_idCheckSubmit = function (btn) {
     var bs = rs.BusinessState || rs.businessState || '';
     var src = rs.source || rs.Source || '';
     var hash = rs.declarationHash || rs.DeclarationHash || '';
-    var amount = rs.totalAmount != null ? rs.totalAmount : (rs.amount != null ? rs.amount : '');
+    var amount = rs.amount != null ? rs.amount : '';
     var expiry = rs.ExpirationDate || rs.expirationDate || '';
     var devices = rs.devices || [];
     var imeis = [];
@@ -1790,30 +1798,22 @@ window.__cxr_idCheckSubmit = function (btn) {
       return null;
     }
     if (!hash) throw new Error('Declaration hash မပါ — ဆက်မရဘူး');
+    if (!imeis.length) throw new Error('Device/IMEI မပါဘူး — Pay ဆက်မရဘူး');
+    var applicantName = rs.applicantName || (rs.applicant && rs.applicant.fullName) || '';
+    if (String(applicantName).trim() === 'Get Tax Amount') throw new Error('Applicant မပြည့်သေးဘူး — Pay ဆက်မရဘူး');
     if (branch === 'pay' && expiry) {
       var exp = Date.parse(expiry);
       if (!isNaN(exp) && exp < Date.now()) throw new Error('Application ID သက်တမ်းကုန်ပြီ (' + expiry + ')');
     }
-    if (branch === 'evidence') {
-      restore(); __busy.idCheck = false;
-      __evidence = {};
-      __cxr_state.mixed = true; __cxr_state.evidencePhase = true;
-      setHtml(headerHtml('evidences')
-        + '<div class="cxr-card" id="cxr-evidence-card"><h3>📎 Upload Evidences</h3>'
-        + '<div id="cxr-ts-slot"></div>'
-        + evidenceFieldHtml('imeiScreenshot', '*#06# screenshot')
-        + evidenceFieldHtml('nrcFront', 'NRC - Front')
-        + evidenceFieldHtml('nrcBack', 'NRC - Back')
-        + '<div style="font-size:12px;color:var(--muted)">Each file max 500KB (auto compress)</div>'
-        + '<div id="ev-err"></div>'
-        + '<button id="cxr-confirm-btn" class="cxr-btn" style="background:#16A34A;color:#fff" disabled onclick="__cxr_confirmUpload(this)">Confirm &amp; Submit</button></div>'
-        + creditHtml());
-      return null;
-    }
     // pay: applicant by hash, then existing phub -> IRD form submit
     return apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(hash), null)
       .then(function (ar) {
-        var a = (ar.json && (ar.json.applicant || ar.json)) || rs.applicant || {};
+        var ga = (ar.json && (ar.json.applicant || ar.json)) || {};
+        var ra = rs.applicant || {};
+        var a = {};
+        ['id','requestId','taxpayerType','isForeigner','nationalId','fullName','birthday','address','email','phone','taxOfficeDivision','taxOfficeCode'].forEach(function (k) {
+          a[k] = (ga[k] != null && ga[k] !== '') ? ga[k] : ra[k];
+        });
         if (!a.fullName || !a.phone || !a.taxOfficeCode) throw new Error('Applicant အချက်အလက် မပြည့်ဘူး — Pay ဆက်မရဘူး');
         if (amount === '' || amount == null || !(Number(amount) > 0)) throw new Error('Amount မပါဘူး — Pay ဆက်မရဘူး');
         a.fromIdCheck = true;
