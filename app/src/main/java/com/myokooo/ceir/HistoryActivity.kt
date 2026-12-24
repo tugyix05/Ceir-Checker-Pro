@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.myokooo.ceir.data.AppDatabase
+import com.myokooo.ceir.data.HistoryDedupe
 import com.myokooo.ceir.data.ScanEntity
 import com.myokooo.ceir.sync.SyncWorker
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +77,15 @@ class HistoryActivity : AppCompatActivity() {
         )
 
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) { db.scanDao().deleteDuplicates() }
+            // vc37: existing duplicates deduped on load, newest kept,
+            // older duplicate folded in then deleted. List is date-sorted
+            // newest-first by ScanDao.getAll (scannedAt DESC).
+            withContext(Dispatchers.IO) {
+                val dao = db.scanDao()
+                val outcome = HistoryDedupe.dedupeExisting(dao.getAllOnce())
+                if (outcome.deleteIds.isNotEmpty()) dao.deleteByIds(outcome.deleteIds)
+                outcome.updated.forEach { dao.insert(it) }
+            }
             db.scanDao().getAll().collectLatest { list ->
                 val filled = list.map { scan ->
                     if (scan.brand.isNullOrBlank() && scan.model.isNullOrBlank()) {
@@ -180,27 +189,31 @@ class HistoryActivity : AppCompatActivity() {
                 val imei1 = col(row, "IMEI 1").replace(" ", "")
                 if (imei1.isBlank()) continue
                 val imei2 = col(row, "IMEI 2").replace(" ", "").takeIf { it.isNotBlank() }
-                // Dedup: existing pair (either order) is skipped — checked results never wiped.
-                if (dao.findByImeiPair(imei1, imei2) != null) { skipped++; continue }
-                val scannedAt = parseCsvDate(col(row, "Scanned At"))
-                    ?: System.currentTimeMillis()
-                dao.insert(
-                    ScanEntity(
-                        deviceId = deviceId,
-                        imei1 = imei1,
-                        imei2 = imei2,
-                        imei1Status = col(row, "IMEI1 Status").takeIf { it.isNotBlank() },
-                        imei1TaxPayment = col(row, "IMEI1 Tax").takeIf { it.isNotBlank() },
-                        imei1BlockingStatus = col(row, "IMEI1 Blocking").takeIf { it.isNotBlank() },
-                        imei2Status = col(row, "IMEI2 Status").takeIf { it.isNotBlank() },
-                        imei2TaxPayment = col(row, "IMEI2 Tax").takeIf { it.isNotBlank() },
-                        imei2BlockingStatus = col(row, "IMEI2 Blocking").takeIf { it.isNotBlank() },
-                        brand = col(row, "Brand").takeIf { it.isNotBlank() },
-                        model = col(row, "Model").takeIf { it.isNotBlank() },
-                        scannedAt = scannedAt,
-                        syncStatus = 0 // pending — Bee unlock flushes it to cloud
-                    )
+                // vc37 dedupe: same set + same result -> skipped (kept);
+                // result changed / 1->2 partial overlap -> update in place.
+                val incoming = ScanEntity(
+                    deviceId = deviceId,
+                    imei1 = imei1,
+                    imei2 = imei2,
+                    imei1Status = col(row, "IMEI1 Status").takeIf { it.isNotBlank() },
+                    imei1TaxPayment = col(row, "IMEI1 Tax").takeIf { it.isNotBlank() },
+                    imei1BlockingStatus = col(row, "IMEI1 Blocking").takeIf { it.isNotBlank() },
+                    imei2Status = col(row, "IMEI2 Status").takeIf { it.isNotBlank() },
+                    imei2TaxPayment = col(row, "IMEI2 Tax").takeIf { it.isNotBlank() },
+                    imei2BlockingStatus = col(row, "IMEI2 Blocking").takeIf { it.isNotBlank() },
+                    brand = col(row, "Brand").takeIf { it.isNotBlank() },
+                    model = col(row, "Model").takeIf { it.isNotBlank() },
+                    scannedAt = scannedAt,
+                    syncStatus = 0 // pending — Bee unlock flushes it to cloud
                 )
+                val existing = HistoryDedupe.findMatch(dao.getAllOnce(), incoming)
+                if (existing != null) {
+                    val merged = HistoryDedupe.merge(existing, incoming, scannedAt)
+                    if (merged == null) { skipped++; continue }
+                    dao.insert(merged)
+                } else {
+                    dao.insert(incoming)
+                }
                 inserted++
             }
             "Import ပြီးပြီ: $inserted ထည့်, $skipped ထပ်လို့ ကျော်" to inserted

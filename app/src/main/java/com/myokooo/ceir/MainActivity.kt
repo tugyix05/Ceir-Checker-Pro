@@ -36,6 +36,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.myokooo.ceir.data.AppDatabase
+import com.myokooo.ceir.data.HistoryDedupe
 import com.myokooo.ceir.data.ScanEntity
 import com.myokooo.ceir.sync.SyncWorker
 import kotlinx.coroutines.launch
@@ -743,39 +744,16 @@ class MainActivity : AppCompatActivity() {
                     allocationDate = device.optString("allocationDate")
                 )
                 val dao = AppDatabase.get(applicationContext).scanDao()
-                // Item 12 — same-device dedup: order-insensitive IMEI pair match.
-                // Found → update in place (timestamp + latest status), no new row.
-                val existing = dao.findByImeiPair(imei1, imei2)
+                // vc37 History dedupe: same IMEI set + same result -> keep
+                // existing row untouched (no duplicate, date kept); result
+                // changed or 1->2 IMEI partial overlap -> update that row
+                // in place, scannedAt = now so it moves to the top.
+                val existing = HistoryDedupe.findMatch(dao.getAllOnce(), entity)
                 if (existing != null) {
-                    // CRITICAL FIX: the stored row keeps its own IMEI order,
-                    // which may be REVERSED vs this scan. Map each result to the
-                    // retained IMEI *value*, never to the new scan order —
-                    // otherwise a status lands on the wrong IMEI.
-                    fun resultFor(storedImei: String): JSONObject? = when (storedImei) {
-                        imei1 -> r1
-                        imei2 -> r2
-                        else -> null
-                    }
-                    val s1 = resultFor(existing.imei1)
-                    val s2 = existing.imei2?.let { resultFor(it) }
-                    val updated = existing.copy(
-                        imei1Status = s1?.optString("imeiStatus"),
-                        imei1TaxPayment = s1?.optString("taxPayment"),
-                        imei1BlockingStatus = s1?.optString("blockingStatus"),
-                        imei2Status = s2?.optString("imeiStatus"),
-                        imei2TaxPayment = s2?.optString("taxPayment"),
-                        imei2BlockingStatus = s2?.optString("blockingStatus"),
-                        brand = device.optString("brand"),
-                        model = device.optString("model"),
-                        manufacturer = device.optString("manufacturer"),
-                        operatingSystem = device.optString("operatingSystem"),
-                        deviceType = device.optString("deviceType"),
-                        allocationDate = device.optString("allocationDate"),
-                        scannedAt = System.currentTimeMillis(),
-                        syncStatus = 0,
-                        syncedAt = null
+                    val merged = HistoryDedupe.merge(
+                        existing, entity, System.currentTimeMillis()
                     )
-                    dao.insert(updated)
+                    if (merged != null) dao.insert(merged)
                 } else {
                     dao.insert(entity)
                 }

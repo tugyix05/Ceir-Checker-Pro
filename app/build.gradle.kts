@@ -12,8 +12,8 @@ android {
         applicationId = "com.myokooo.ceir.test"
         minSdk = 24
         targetSdk = 34
-        versionCode = 36
-        versionName = "4.5"
+        versionCode = 37
+        versionName = "4.6"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
         // Supabase — build-time secrets (env SUPABASE_URL / SUPABASE_KEY, or gradle property)
@@ -131,4 +131,7 @@ dependencies {
     // JSON
     // ============================================================
     implementation("org.json:json:20231013")
+
+    // vc37 — History dedupe unit tests (CI testDebugUnitTest)
+    testImplementation("junit:junit:4.13.2")
 }

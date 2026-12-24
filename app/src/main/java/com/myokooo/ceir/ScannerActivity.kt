@@ -36,6 +36,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.myokooo.ceir.data.AppDatabase
+import com.myokooo.ceir.data.HistoryDedupe
 import com.myokooo.ceir.data.ScanEntity
 import com.myokooo.ceir.sync.SyncWorker
 import kotlinx.coroutines.launch
@@ -454,8 +455,8 @@ class ScannerActivity : AppCompatActivity() {
      * Scan-save (2026-11-21): a completed scan saves to History immediately,
      * with status/brand/model blank (unchecked row — History shows the
      * "မစစ်ရသေးဘူး" badge). No duplicate rows, ever:
-     * - pair already in History → only scannedAt is refreshed; a checked
-     *   row's results are NEVER wiped by a re-scan.
+     * - pair already in History → row kept untouched; a checked
+     *   row's results are NEVER wiped by a re-scan (vc37 dedupe).
      * - new pair → one new unchecked row (syncStatus=0, syncs immediately
      *   via SyncWorker.scheduleNow — auto-sync needs no unlock, no check).
      * The later CEIR check updates this same row in place via
@@ -470,13 +471,17 @@ class ScannerActivity : AppCompatActivity() {
             try {
                 val dao = AppDatabase.get(applicationContext).scanDao()
                 val tac = TacLookup.lookup(applicationContext, imei1)
-                val existing = dao.findByImeiPair(imei1, imei2)
+                // vc37: scan carries no result — equal/superset row is kept
+                // untouched (checked results never wiped, date kept);
+                // subset {A} + scan {A,B} expands that row to {A,B}.
+                val probe = ScanEntity(deviceId = "", imei1 = imei1, imei2 = imei2)
+                val existing = HistoryDedupe.findMatch(dao.getAllOnce(), probe)
                 if (existing != null) {
-                    dao.insert(existing.copy(
-                        scannedAt = System.currentTimeMillis(),
-                        brand = existing.brand?.takeIf { it.isNotBlank() } ?: tac?.brand,
-                        model = existing.model?.takeIf { it.isNotBlank() } ?: tac?.model
-                    ))
+                    val merged = HistoryDedupe.mergeScan(
+                        existing, imei1, imei2, tac?.brand, tac?.model,
+                        System.currentTimeMillis()
+                    )
+                    if (merged != null) dao.insert(merged)
                 } else {
                     val deviceId = android.provider.Settings.Secure.getString(
                         contentResolver, android.provider.Settings.Secure.ANDROID_ID
