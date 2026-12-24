@@ -63,6 +63,8 @@ class ScanBandView @JvmOverloads constructor(
     private var laserFrac = 0f
     private var animator: ValueAnimator? = null
 
+    fun bandRectPx(): RectF = bandRect()
+
     private fun bandRect(): RectF {
         val w = width.toFloat()
         val h = height.toFloat()
