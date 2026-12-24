@@ -7,7 +7,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.ScrollView
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -43,8 +50,10 @@ class ScannerActivity : AppCompatActivity() {
     private lateinit var scanBand: ScanBandView
     private lateinit var cameraFrame: FrameLayout
     private lateinit var imeiResultArea: LinearLayout
-    private lateinit var imei1Text: TextView
-    private lateinit var imei2Text: TextView
+    private lateinit var imei1Text: EditText
+    private lateinit var imei2Text: EditText
+    private lateinit var rootScroll: ScrollView
+    private lateinit var hintText: TextView
     private lateinit var copyBothBtn: Button
     private lateinit var copyImei1Btn: Button
     private lateinit var copyImei2Btn: Button
@@ -91,6 +100,8 @@ class ScannerActivity : AppCompatActivity() {
             scanBand = findViewById(R.id.scanBand)
             cameraFrame = findViewById(R.id.cameraFrame)
             imeiResultArea = findViewById(R.id.imeiResultArea)
+            rootScroll = findViewById(R.id.rootScroll)
+            hintText = findViewById(R.id.hintText)
             imei1Text = findViewById(R.id.imei1Text)
             imei2Text = findViewById(R.id.imei2Text)
             copyBothBtn = findViewById(R.id.copyBothBtn)
@@ -114,6 +125,8 @@ class ScannerActivity : AppCompatActivity() {
 
             // v5: camera does NOT auto-start — user taps Start Scanning
             showCameraOffState()
+            setupManualInput()
+            updateInputState()
 
             // Mode switch: seamless — processImage reads `mode` per frame,
             // so switching mid-scan auto-stops one analyzer and starts the other.
@@ -134,6 +147,7 @@ class ScannerActivity : AppCompatActivity() {
 
             // Start / Stop / Scan Again toggle
             startBtn.setOnClickListener {
+                hideKeyboard()
                 when (scanState) {
                     "idle" -> {
                         if (cameraStarted) return@setOnClickListener
@@ -172,31 +186,28 @@ class ScannerActivity : AppCompatActivity() {
             // Copy both — Item 10: MUST follow slot order (assignSlots), never
             // detection order. IMEI 2 detected first is still copied as IMEI 2.
             copyBothBtn.setOnClickListener {
-                val (s1, s2) = assignSlots(detectedImeis)
-                val both = listOfNotNull(s1?.value, s2?.value).joinToString("\n")
-                if (both.isNotEmpty()) copyWithFeedback(both, copyBothBtn, "Copy both")
+                val both = listOf(imei1Text.text.toString(), imei2Text.text.toString())
+                    .filter { isValidBox(it) }.joinToString("\n")
+                if (both.isNotEmpty()) copyWithFeedback(both, copyBothBtn, "COPY BOTH")
             }
-
             copyImei1Btn.setOnClickListener {
-                val (s1, _) = assignSlots(detectedImeis)
-                if (s1 != null) copyWithFeedback(s1.value, copyImei1Btn, "📋 Copy")
+                val v = imei1Text.text.toString()
+                if (isValidBox(v)) copyWithFeedback(v, copyImei1Btn, "COPY")
             }
-
             copyImei2Btn.setOnClickListener {
-                val (_, s2) = assignSlots(detectedImeis)
-                if (s2 != null) copyWithFeedback(s2.value, copyImei2Btn, "📋 Copy")
+                val v = imei2Text.text.toString()
+                if (isValidBox(v)) copyWithFeedback(v, copyImei2Btn, "COPY")
             }
 
             checkCeirBtn.setOnClickListener {
                 try {
-                    if (detectedImeis.isNotEmpty()) {
+                    hideKeyboard()
+                    val imei1 = imei1Text.text.toString()
+                    val imei2 = imei2Text.text.toString()
+                    if (checkEnabled(imei1, imei2)) {
                         // Fresh check session must not inherit a stale reset signal
                         // (otherwise the new MainActivity would finish itself on resume).
                         MainActivity.resetSignal = false
-                        // Slot-assigned order: index 0 is always the true IMEI 1
-                        val (slot1, slot2) = assignSlots(detectedImeis)
-                        val imei1 = slot1?.value ?: ""
-                        val imei2 = slot2?.value ?: ""
                         // CEIR TEST build: WebView path front-and-centre (no Kiwi handoff)
                         startActivity(android.content.Intent(this, MainActivity::class.java).apply {
                             putExtra("imei1", imei1); putExtra("imei2", imei2)
@@ -227,9 +238,9 @@ class ScannerActivity : AppCompatActivity() {
             if (f < 0.99f || f > 1.01f) {
                 val auto = android.util.TypedValue.COMPLEX_UNIT_SP
                 imei1Text.setAutoSizeTextTypeUniformWithConfiguration(
-                    (10 * f).toInt(), (14 * f).toInt(), 1, auto)
+                    minOf(8, (10 * f).toInt()), (14 * f).toInt(), 1, auto)
                 imei2Text.setAutoSizeTextTypeUniformWithConfiguration(
-                    (10 * f).toInt(), (14 * f).toInt(), 1, auto)
+                    minOf(8, (10 * f).toInt()), (14 * f).toInt(), 1, auto)
                 DensityUtils.scaledSp(copyBothBtn, 12f, f)
                 DensityUtils.scaledSp(copyImei1Btn, 12f, f)
                 DensityUtils.scaledSp(copyImei2Btn, 12f, f)
@@ -244,7 +255,7 @@ class ScannerActivity : AppCompatActivity() {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("IMEI", text))
             btn.text = "✓ Copied"
-            btn.postDelayed({ if (scanState == "captured") btn.text = original }, 1500)
+            btn.postDelayed({ btn.text = original }, 1500)
             Toast.makeText(this, "Copy ✓", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             Log.e(TAG, "copyWithFeedback error", e)
@@ -255,13 +266,14 @@ class ScannerActivity : AppCompatActivity() {
         scanState = "idle"
         setCameraSize(true)
         cameraFrame.visibility = View.VISIBLE
-        imeiResultArea.visibility = View.GONE
+        imeiResultArea.visibility = View.VISIBLE
         // Hide the preview surface: after unbindAll() PreviewView keeps its last
         // frame frozen on screen — GONE guarantees plain black, no stale image.
         previewView.visibility = View.GONE
         cameraOffPlaceholder.visibility = View.VISIBLE
         liveIndicator.visibility = View.GONE
-        checkCeirBtn.visibility = View.GONE
+        hintText.visibility = View.GONE
+        checkCeirBtn.visibility = View.VISIBLE
         scanBand.scanning = false
         scanBand.dimmed = false
         startBtn.visibility = View.VISIBLE
@@ -274,11 +286,12 @@ class ScannerActivity : AppCompatActivity() {
         scanState = "scanning"
         setCameraSize(true)
         cameraFrame.visibility = View.VISIBLE
-        imeiResultArea.visibility = View.GONE
+        imeiResultArea.visibility = View.VISIBLE
         previewView.visibility = View.VISIBLE
         cameraOffPlaceholder.visibility = View.GONE
         liveIndicator.visibility = View.VISIBLE
-        checkCeirBtn.visibility = View.GONE
+        hintText.visibility = View.VISIBLE
+        checkCeirBtn.visibility = View.VISIBLE
         scanBand.scanning = true
         scanBand.dimmed = true
         startBtn.visibility = View.VISIBLE
@@ -299,6 +312,7 @@ class ScannerActivity : AppCompatActivity() {
         previewView.visibility = View.VISIBLE
         cameraOffPlaceholder.visibility = View.GONE
         liveIndicator.visibility = View.VISIBLE
+        hintText.visibility = View.VISIBLE
         checkCeirBtn.visibility = View.VISIBLE
         scanBand.scanning = false
         scanBand.dimmed = true
@@ -318,7 +332,7 @@ class ScannerActivity : AppCompatActivity() {
     private fun setCameraSize(expanded: Boolean) {
         val lp = cameraFrame.layoutParams as LinearLayout.LayoutParams
         val dp = resources.displayMetrics.density
-        lp.height = ((if (expanded) 300 else 150) * dp).toInt()
+        lp.height = (150 * dp).toInt()
         lp.weight = 0f
         cameraFrame.layoutParams = lp
     }
@@ -399,12 +413,12 @@ class ScannerActivity : AppCompatActivity() {
     private fun resetDetected() {
         detectedImeis.clear()
         stabilityMap.clear()
-        imei1Text.text = "—"
-        imei2Text.text = "—"
-        copyBothBtn.text = "Copy both"
-        copyImei1Btn.text = "📋 Copy"
-        copyImei2Btn.text = "📋 Copy"
-        statusText.text = "0/2 ✓"
+        imei1Text.setText("")
+        imei2Text.setText("")
+        copyBothBtn.text = "COPY BOTH"
+        copyImei1Btn.text = "COPY"
+        copyImei2Btn.text = "COPY"
+        updateInputState()
     }
 
     private fun allPermissionsGranted() = ContextCompat.checkSelfPermission(
@@ -784,10 +798,66 @@ class ScannerActivity : AppCompatActivity() {
     }
 
     private fun refreshSlotDisplay() {
+        // Write-once: scan fills final box, never moves existing box value.
         val (slot1, slot2) = assignSlots(detectedImeis)
-        imei1Text.text = slot1?.value ?: "—"
-        imei2Text.text = slot2?.value ?: "—"
-        statusText.text = "${detectedImeis.size}/2 ✓"
+        if (imei1Text.text.isEmpty() && slot1 != null &&
+            imei2Text.text.toString() != slot1.value) imei1Text.setText(slot1.value)
+        if (imei2Text.text.isEmpty() && slot2 != null &&
+            imei1Text.text.toString() != slot2.value) imei2Text.setText(slot2.value)
+        updateInputState()
+    }
+
+    private fun isValidBox(v: String) = v.length == 15 && ImeiUtils.isValidImei(v)
+    private fun checkEnabled(a: String, b: String): Boolean {
+        val va = isValidBox(a); val vb = isValidBox(b)
+        return (va && b.isEmpty()) || (vb && a.isEmpty()) || (va && vb && a != b)
+    }
+    private fun updateInputState() {
+        if (!::imei1Text.isInitialized) return
+        val a = imei1Text.text.toString(); val b = imei2Text.text.toString()
+        val count = listOf(a, b).count { isValidBox(it) }.coerceAtMost(2)
+        statusText.text = if (count > 0) "$count/2 ✓" else "0/2"
+        val en = checkEnabled(a, b)
+        checkCeirBtn.isEnabled = en
+        checkCeirBtn.background = ContextCompat.getDrawable(this,
+            if (en) R.drawable.bg_btn_accent else R.drawable.bg_btn_disabled)
+        checkCeirBtn.setTextColor(if (en) 0xFF131300.toInt() else 0xFF71717A.toInt())
+    }
+    private fun hideKeyboard() {
+        try {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(currentFocus?.windowToken ?: rootScroll.windowToken, 0)
+            currentFocus?.clearFocus()
+        } catch (_: Exception) {}
+    }
+    private fun setupManualInput() {
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { updateInputState() }
+        }
+        imei1Text.addTextChangedListener(watcher); imei2Text.addTextChangedListener(watcher)
+        imei1Text.setOnEditorActionListener { _, id, _ ->
+            if (id == EditorInfo.IME_ACTION_NEXT) { imei2Text.requestFocus(); true } else false }
+        imei2Text.setOnEditorActionListener { _, id, _ ->
+            if (id == EditorInfo.IME_ACTION_DONE) { hideKeyboard(); true } else false }
+        for (box in listOf(imei1Text, imei2Text)) {
+            box.setOnFocusChangeListener { v, has ->
+                if (has) rootScroll.postDelayed({
+                    rootScroll.smoothScrollTo(0, imeiResultArea.top)
+                }, 250)
+            }
+        }
+    }
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.action == MotionEvent.ACTION_DOWN) {
+            val f = currentFocus
+            if (f is EditText) {
+                val r = android.graphics.Rect(); f.getGlobalVisibleRect(r)
+                if (!r.contains(ev.rawX.toInt(), ev.rawY.toInt())) hideKeyboard()
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onDestroy() {

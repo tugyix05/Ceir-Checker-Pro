@@ -4,10 +4,17 @@
      to 150dp when results show so IMEI rows + Check CEIR + bottom buttons all
      fit without scrolling. A weighted Space pushes Start/History/Reset to the
      very bottom of the screen. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootScroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="#0A0A0B"
+    android:fillViewport="true">
+<LinearLayout
+    android:id="@+id/rootLayout"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="#0A0A0B"
     android:padding="16dp">
@@ -26,7 +33,12 @@
             android:text="CEIR "
             android:textColor="#FFFFFF"
             android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="22sp"
+            app:autoSizeStepGranularity="1sp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -34,7 +46,12 @@
             android:text="Scanner"
             android:textColor="#FFC400"
             android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="22sp"
+            app:autoSizeStepGranularity="1sp" />
     </LinearLayout>
 
     <TextView
@@ -44,7 +61,12 @@
         android:text="Developed by ဖီးနစ် (ထူးကြီး)"
         android:textColor="#71717A"
         android:textSize="13sp"
-        android:layout_marginTop="2dp" />
+        android:layout_marginTop="2dp"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="13sp"
+            app:autoSizeStepGranularity="1sp" />
 
     <!-- OCR / Barcode segmented toggle -->
     <LinearLayout
@@ -67,7 +89,12 @@
             android:textColor="#FFC400"
             android:textSize="13sp"
             android:textStyle="bold"
-            android:background="@drawable/bg_toggle_selected" />
+            android:background="@drawable/bg_toggle_selected"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="13sp"
+            app:autoSizeStepGranularity="1sp" />
 
         <TextView
             android:id="@+id/barcodeBtn"
@@ -78,10 +105,15 @@
             android:clickable="true"
             android:focusable="true"
             android:text="BARCODE"
-            android:textColor="#71717A"
+            android:textColor="#64748B"
             android:textSize="13sp"
             android:textStyle="bold"
-            android:background="@android:color/transparent" />
+            android:background="@android:color/transparent"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="13sp"
+            app:autoSizeStepGranularity="1sp" />
     </LinearLayout>
 
     <!-- Camera card: fixed 300dp (idle/scanning). ScannerActivity compacts
@@ -89,7 +121,7 @@
     <FrameLayout
         android:id="@+id/cameraFrame"
         android:layout_width="match_parent"
-        android:layout_height="300dp"
+        android:layout_height="150dp"
         android:layout_marginTop="12dp"
         android:background="@drawable/bg_camera_card_dark"
         android:foreground="@drawable/bg_camera_frame_border"
@@ -116,8 +148,8 @@
         <!-- LIVE badge -->
         <LinearLayout
             android:id="@+id/liveIndicator"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="72dp"
+            android:layout_height="26dp"
             android:layout_gravity="top|start"
             android:layout_margin="12dp"
             android:orientation="horizontal"
@@ -139,27 +171,34 @@
                 android:text="LIVE"
                 android:textColor="#131300"
                 android:textSize="10sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="10sp"
+            app:autoSizeStepGranularity="1sp" />
         </LinearLayout>
 
         <TextView
+            android:id="@+id/hintText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
+            android:visibility="gone"
             android:layout_marginBottom="14dp"
             android:background="@drawable/bg_hint_pill_dark"
             android:paddingHorizontal="14dp"
             android:paddingVertical="7dp"
             android:text="IMEI ကို band ထဲမှာ ထားပါ"
             android:textColor="#F5F5F4"
-            android:textSize="12sp" />
+            android:textSize="12sp"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="12sp"
+            app:autoSizeStepGranularity="1sp" />
     </FrameLayout>
 
-    <!-- Spacer: pushes Start / History / Reset to the very bottom -->
-    <Space
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
 
     <!-- Start / Stop / Scan Again toggle: standalone button BELOW the camera card -->
     <Button
@@ -172,7 +211,12 @@
         android:textSize="15sp"
         android:textStyle="bold"
         android:background="@drawable/bg_btn_accent"
-        android:stateListAnimator="@null" />
+        android:stateListAnimator="@null"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="15sp"
+            app:autoSizeStepGranularity="1sp" />
 
     <!-- Scanned card -->
     <LinearLayout
@@ -182,8 +226,7 @@
         android:orientation="vertical"
         android:background="@drawable/bg_scanned_card"
         android:padding="12dp"
-        android:layout_marginTop="10dp"
-        android:visibility="gone">
+        android:layout_marginTop="10dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -195,20 +238,32 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="SCANNED"
+                android:text="IMEIs"
                 android:textColor="#71717A"
                 android:textSize="12sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="12sp"
+            app:autoSizeStepGranularity="1sp" />
 
             <Button
                 android:id="@+id/copyBothBtn"
-                android:layout_width="wrap_content"
+                android:layout_width="96dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
                 android:layout_height="36dp"
-                android:text="Copy both"
+                android:text="COPY BOTH"
                 android:textColor="#A1A1AA"
                 android:textSize="12sp"
                 android:background="@drawable/bg_btn_ghost"
-                android:stateListAnimator="@null" />
+                android:stateListAnimator="@null"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="12sp"
+            app:autoSizeStepGranularity="1sp" />
         </LinearLayout>
 
         <!-- IMEI 1 row: single-line mono + own Copy button -->
@@ -219,44 +274,64 @@
             android:gravity="center_vertical"
             android:background="@drawable/bg_imei_row_dark"
             android:padding="10dp"
-            android:layout_marginTop="10dp">
+            android:layout_marginTop="8dp">
 
             <TextView
-                android:layout_width="28dp"
+                android:layout_width="56dp"
                 android:layout_height="28dp"
                 android:gravity="center"
-                android:text="1"
+                android:text="IMEI1"
                 android:textColor="#FFC400"
-                android:textSize="13sp"
+                android:textSize="11sp"
                 android:textStyle="bold"
-                android:background="@drawable/bg_num_badge" />
+                android:background="@drawable/bg_num_badge"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="11sp"
+            app:autoSizeStepGranularity="1sp" />
 
-            <TextView
+            <EditText
                 android:id="@+id/imei1Text"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="36dp"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
-                android:text="—"
+                android:hint="IMEI ရိုက်ထည့်ပါ"
+                android:textColorHint="#52525B"
+                android:inputType="number"
+                android:maxLength="15"
+                android:maxLines="1"
+                android:imeOptions="actionNext"
+                android:background="@null"
+                android:padding="0dp"
+                android:gravity="center_vertical"
                 android:textColor="#F5F5F4"
                 android:fontFamily="monospace"
                 android:textStyle="bold"
                 android:singleLine="true"
                 app:autoSizeTextType="uniform"
-                app:autoSizeMinTextSize="10sp"
+                app:autoSizeMinTextSize="8sp"
                 app:autoSizeMaxTextSize="14sp"
                 app:autoSizeStepGranularity="1sp" />
 
             <Button
                 android:id="@+id/copyImei1Btn"
-                android:layout_width="wrap_content"
+                android:layout_width="64dp"
                 android:layout_height="36dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
                 android:layout_marginStart="8dp"
-                android:text="📋 Copy"
+                android:text="COPY"
                 android:textColor="#A1A1AA"
                 android:textSize="12sp"
                 android:background="@drawable/bg_btn_ghost"
-                android:stateListAnimator="@null" />
+                android:stateListAnimator="@null"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="12sp"
+            app:autoSizeStepGranularity="1sp" />
         </LinearLayout>
 
         <!-- IMEI 2 row: single-line mono + own Copy button -->
@@ -270,41 +345,61 @@
             android:layout_marginTop="8dp">
 
             <TextView
-                android:layout_width="28dp"
+                android:layout_width="56dp"
                 android:layout_height="28dp"
                 android:gravity="center"
-                android:text="2"
+                android:text="IMEI2"
                 android:textColor="#FFC400"
-                android:textSize="13sp"
+                android:textSize="11sp"
                 android:textStyle="bold"
-                android:background="@drawable/bg_num_badge" />
+                android:background="@drawable/bg_num_badge"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="11sp"
+            app:autoSizeStepGranularity="1sp" />
 
-            <TextView
+            <EditText
                 android:id="@+id/imei2Text"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="36dp"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
-                android:text="—"
+                android:hint="IMEI ရိုက်ထည့်ပါ"
+                android:textColorHint="#52525B"
+                android:inputType="number"
+                android:maxLength="15"
+                android:maxLines="1"
+                android:imeOptions="actionDone"
+                android:background="@null"
+                android:padding="0dp"
+                android:gravity="center_vertical"
                 android:textColor="#F5F5F4"
                 android:fontFamily="monospace"
                 android:textStyle="bold"
                 android:singleLine="true"
                 app:autoSizeTextType="uniform"
-                app:autoSizeMinTextSize="10sp"
+                app:autoSizeMinTextSize="8sp"
                 app:autoSizeMaxTextSize="14sp"
                 app:autoSizeStepGranularity="1sp" />
 
             <Button
                 android:id="@+id/copyImei2Btn"
-                android:layout_width="wrap_content"
+                android:layout_width="64dp"
                 android:layout_height="36dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
                 android:layout_marginStart="8dp"
-                android:text="📋 Copy"
+                android:text="COPY"
                 android:textColor="#A1A1AA"
                 android:textSize="12sp"
                 android:background="@drawable/bg_btn_ghost"
-                android:stateListAnimator="@null" />
+                android:stateListAnimator="@null"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="12sp"
+            app:autoSizeStepGranularity="1sp" />
         </LinearLayout>
 
         <TextView
@@ -312,10 +407,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:text="0/2 ✓"
+            android:text="0/2"
             android:textColor="#71717A"
             android:textSize="13sp"
-            android:layout_marginTop="8dp" />
+            android:layout_marginTop="8dp"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="13sp"
+            app:autoSizeStepGranularity="1sp" />
     </LinearLayout>
 
     <!-- Check CEIR: primary -->
@@ -330,7 +430,12 @@
         android:textSize="16sp"
         android:background="@drawable/bg_btn_accent"
         android:stateListAnimator="@null"
-        android:visibility="gone" />
+        android:enabled="false"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="16sp"
+            app:autoSizeStepGranularity="1sp" />
 
     <!-- History / Reset: quiet secondary -->
     <LinearLayout
@@ -345,11 +450,17 @@
             android:layout_height="48dp"
             android:layout_weight="1"
             android:layout_marginEnd="4dp"
-            android:text="History"
-            android:textColor="#A1A1AA"
+            android:text="HISTORY"
+            android:textColor="#FFC400"
             android:textSize="14sp"
+            android:textStyle="bold"
             android:background="@drawable/bg_btn_ghost"
-            android:stateListAnimator="@null" />
+            android:stateListAnimator="@null"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeStepGranularity="1sp" />
 
         <Button
             android:id="@+id/idCheckBtn"
@@ -375,11 +486,17 @@
             android:layout_height="48dp"
             android:layout_weight="1"
             android:layout_marginStart="4dp"
-            android:text="Tax"
+            android:text="TAX"
             android:textColor="#FFC400"
             android:textSize="14sp"
             android:textStyle="bold"
             android:background="@drawable/bg_btn_ghost"
-            android:stateListAnimator="@null" />
+            android:stateListAnimator="@null"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeStepGranularity="1sp" />
     </LinearLayout>
 </LinearLayout>
+</ScrollView>

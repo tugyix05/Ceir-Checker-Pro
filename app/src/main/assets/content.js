@@ -766,7 +766,7 @@ function deviceCardHtml(info, brand, model) {
 
 function statusColHtml(r, idx, showTax) {
   var im = r.IMEI || '';
-  var h = '<div><div class="cxr-imei">IMEI ' + (idx + 1) + '<br><code>' + esc(shortImei(im)) + '</code></div>'
+  var h = '<div><div class="cxr-imei">IMEI ' + ((window.__cxr_slotByImei && window.__cxr_slotByImei[im]) || (idx + 1)) + '<br><code>' + esc(shortImei(im)) + '</code></div>'
     + '<div class="cxr-srow"><div class="sk">IMEI Status</div><div>' + badge('✓ Correct', 'green') + '</div></div>';
   if (showTax) h += '<div class="cxr-srow"><div class="sk">Tax Payment</div><div>' + payBadge(r.paymentState) + '</div></div>';
   h += '<div class="cxr-srow"><div class="sk">Blocking</div><div>' + blockBadge(r.blockState) + '</div></div></div>';
@@ -850,6 +850,8 @@ window.receiveImeis = function (imei1, imei2) {
 };
 
 function doCheck(imei1, imei2) {
+  var slotByImei = {}; if (imei1) slotByImei[imei1] = 1; if (imei2) slotByImei[imei2] = 2;
+  window.__cxr_slotByImei = slotByImei;
   var imeis = parseImeis(imei1, imei2);
   if (!imeis.length) {
     try { var draft = JSON.parse(lsGet('__CEIR_V107_IMEI_DRAFT__') || '[]'); imeis = parseImeis(draft[0], draft[1]); } catch (e) {}
