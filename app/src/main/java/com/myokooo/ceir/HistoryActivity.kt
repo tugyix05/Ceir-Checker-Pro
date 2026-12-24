@@ -189,6 +189,8 @@ class HistoryActivity : AppCompatActivity() {
                 val imei1 = col(row, "IMEI 1").replace(" ", "")
                 if (imei1.isBlank()) continue
                 val imei2 = col(row, "IMEI 2").replace(" ", "").takeIf { it.isNotBlank() }
+                val scannedAt = parseCsvDate(col(row, "Scanned At"))
+                    ?: System.currentTimeMillis()
                 // vc37 dedupe: same set + same result -> skipped (kept);
                 // result changed / 1->2 partial overlap -> update in place.
                 val incoming = ScanEntity(
