@@ -53,7 +53,7 @@ class ScannerActivity : AppCompatActivity() {
     private lateinit var barcodeBtn: TextView
     private lateinit var startBtn: Button
     private lateinit var historyBtn: Button
-    private lateinit var resetBtn: Button
+    private lateinit var idCheckBtn: Button
     private lateinit var taxBtn: Button
     private lateinit var checkCeirBtn: Button
     private lateinit var liveIndicator: LinearLayout
@@ -101,7 +101,7 @@ class ScannerActivity : AppCompatActivity() {
             barcodeBtn = findViewById(R.id.barcodeBtn)
             startBtn = findViewById(R.id.startBtn)
             historyBtn = findViewById(R.id.historyBtn)
-            resetBtn = findViewById(R.id.resetBtn)
+            idCheckBtn = findViewById(R.id.idCheckBtn)
             taxBtn = findViewById(R.id.taxBtn)
             checkCeirBtn = findViewById(R.id.checkCeirBtn)
             liveIndicator = findViewById(R.id.liveIndicator)
@@ -158,7 +158,12 @@ class ScannerActivity : AppCompatActivity() {
                 startActivity(Intent(this, HistoryActivity::class.java))
             }
 
-            resetBtn.setOnClickListener { resetAll() }
+            idCheckBtn.setOnClickListener {
+                MainActivity.resetSignal = false
+                startActivity(android.content.Intent(this, MainActivity::class.java).apply {
+                    putExtra("idCheck", true)
+                })
+            }
 
             taxBtn.setOnClickListener {
                 startActivity(Intent(this, TaxActivity::class.java))
@@ -400,22 +405,6 @@ class ScannerActivity : AppCompatActivity() {
         copyImei1Btn.text = "📋 Copy"
         copyImei2Btn.text = "📋 Copy"
         statusText.text = "0/2 ✓"
-    }
-
-    private fun resetAll() {
-        running = false
-        try {
-            cameraProvider?.unbindAll()
-        } catch (e: Exception) {
-            Log.e(TAG, "resetAll unbind error", e)
-        }
-        cameraStarted = false
-        resetDetected()
-        showCameraOffState()
-        updateTabUI()
-        // Fresh session: destroy any in-progress CEIR WebView page.
-        // (Consumed by MainActivity.onResume; cleared again on next Check CEIR.)
-        MainActivity.resetSignal = true
     }
 
     private fun allPermissionsGranted() = ContextCompat.checkSelfPermission(

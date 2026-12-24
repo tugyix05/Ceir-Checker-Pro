@@ -1626,7 +1626,7 @@ window.__cxr_pay = function (btn) {
     fullName: applicant.fullName != null ? applicant.fullName : '',
     birthday: applicant.birthday != null ? applicant.birthday : '',
     address: applicant.address != null ? applicant.address : '',
-    email: applicant.email != null ? applicant.email : '',
+    email: applicant.email != null ? applicant.email : (applicant.fromIdCheck ? null : ''),
     phone: applicant.phone != null ? applicant.phone : '',
     regionCode: null, townshipCode: null, uin: null,
     taxOfficeDivision: applicant.taxOfficeDivision != null ? applicant.taxOfficeDivision : null,
@@ -1665,6 +1665,107 @@ window.__cxr_pay = function (btn) {
   });
 };
 
+// ---------------- ID CHECK (dex flow) ----------------
+window.__cxr_idCheckStart = function () {
+  window.__cxr_idMode = true;
+  __cxr_state = { list: [], info: {}, imeis: [], mixed: false, evidencePhase: false };
+  setHtml(headerHtml('id check')
+    + '<div class="cxr-card"><h3>🔎 Check by Application ID</h3>'
+    + '<div id="cxr-ts-slot"></div>'
+    + '<div style="font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 4px">Application ID</div>'
+    + '<input id="f-app-id" type="text" placeholder="MM-CR-XXXXXXX" autocomplete="off" autocapitalize="characters" style="width:100%;box-sizing:border-box;height:50px;padding:0 12px;border:1.5px solid var(--border2);border-radius:12px;font-size:16px;background:var(--input-bg);color:var(--text)">'
+    + '<div id="id-err"></div>'
+    + '<button id="cxr-id-btn" class="cxr-btn cxr-bp" onclick="__cxr_idCheckSubmit(this)">Check</button></div>'
+    + creditHtml());
+  var inp = document.getElementById('f-app-id');
+  if (inp) { inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') window.__cxr_idCheckSubmit(document.getElementById('cxr-id-btn')); }); }
+  mark('t_idcheck_open', {});
+};
+function idBranchOf(state, source) {
+  var bs = String(state || '').toUpperCase(), src = String(source || '').toUpperCase();
+  if (bs === 'PAID') return 'paid';
+  if (bs === 'APPROVED' && src === 'ADDITIONAL_INDIVIDUAL') return 'paid';
+  if (bs === 'PENDING' && src === 'ADDITIONAL_INDIVIDUAL') return 'evidence';
+  if (bs === 'PENDING' && src === 'LEGAL_INDIVIDUAL') return 'pay';
+  return 'unknown';
+}
+window.__cxr_idBranchOf = idBranchOf;
+window.__cxr_idCheckSubmit = function (btn) {
+  if (__busy.idCheck) return;
+  var el = document.getElementById('f-app-id');
+  var id = String(el ? el.value : '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!/^MM-CR-[A-Z0-9]{7,8}$/.test(id)) { inlineError('id-err', 'Invalid Application ID format (MM-CR-XXXXXXX)', null); return; }
+  __busy.idCheck = true;
+  var restore = busyBtn(btn || document.getElementById('cxr-id-btn'), 'Checking...');
+  mark('t_idcheck_submit', {});
+  clearanceWarmup().then(function () { return ensureTurnstile(); }).then(function () {
+    return apiJSON('GET', '/openapi/API/IMEI/RegistrationStatus?DeclarationID=' + encodeURIComponent(id), null);
+  }).then(function (r) {
+    var j = r.json || {};
+    var rs = j.RequestStatus || j.requestStatus || null;
+    if (!rs) throw new Error('Application ID မတွေ့ဘူး / status မရဘူး');
+    var bs = rs.BusinessState || rs.businessState || '';
+    var src = rs.source || rs.Source || '';
+    var hash = rs.declarationHash || rs.DeclarationHash || '';
+    var amount = rs.totalAmount != null ? rs.totalAmount : (rs.amount != null ? rs.amount : '');
+    var expiry = rs.ExpirationDate || rs.expirationDate || '';
+    var devices = rs.devices || [];
+    var imeis = [];
+    devices.forEach(function (d) { (d.imeis || []).forEach(function (x) { imeis.push(String(x)); }); });
+    var branch = idBranchOf(bs, src);
+    console.log('[CEIR] idcheck branch=' + branch + ' state=' + bs + ' source=' + src + ' has_hash=' + !!hash);
+    mark('t_idcheck_result', { branch: branch });
+    __cxr_state.declarationId = id;
+    __cxr_state.declarationHash = hash;
+    __cxr_state.amount = amount;
+    __cxr_state.currency = 'MMK';
+    __cxr_state.imeis = imeis;
+    if (branch === 'unknown') throw new Error('Status မသိသေးဘူး (' + bs + ') — ဆက်မလုပ်ဘူး');
+    if (branch === 'paid') {
+      restore(); __busy.idCheck = false;
+      var list = imeis.map(function (x) { return { IMEI: x, paymentState: 'ACCUMULATION', blockState: 'UNBLOCKED' }; });
+      if (!list.length) list = [{ IMEI: '', paymentState: 'ACCUMULATION', blockState: 'UNBLOCKED' }];
+      renderPaid(list);
+      return null;
+    }
+    if (!hash) throw new Error('Declaration hash မပါ — ဆက်မရဘူး');
+    if (branch === 'pay' && expiry) {
+      var exp = Date.parse(expiry);
+      if (!isNaN(exp) && exp < Date.now()) throw new Error('Application ID သက်တမ်းကုန်ပြီ (' + expiry + ')');
+    }
+    if (branch === 'evidence') {
+      restore(); __busy.idCheck = false;
+      __evidence = {};
+      __cxr_state.mixed = true; __cxr_state.evidencePhase = true;
+      setHtml(headerHtml('evidences')
+        + '<div class="cxr-card" id="cxr-evidence-card"><h3>📎 Upload Evidences</h3>'
+        + '<div id="cxr-ts-slot"></div>'
+        + evidenceFieldHtml('imeiScreenshot', '*#06# screenshot')
+        + evidenceFieldHtml('nrcFront', 'NRC - Front')
+        + evidenceFieldHtml('nrcBack', 'NRC - Back')
+        + '<div style="font-size:12px;color:var(--muted)">Each file max 500KB (auto compress)</div>'
+        + '<div id="ev-err"></div>'
+        + '<button id="cxr-confirm-btn" class="cxr-btn" style="background:#16A34A;color:#fff" disabled onclick="__cxr_confirmUpload(this)">Confirm &amp; Submit</button></div>'
+        + creditHtml());
+      return null;
+    }
+    // pay: applicant by hash, then existing phub -> IRD form submit
+    return apiJSON('GET', '/openapi/API/request/applicant?declarationHash=' + encodeURIComponent(hash), null)
+      .then(function (ar) {
+        var a = (ar.json && (ar.json.applicant || ar.json)) || rs.applicant || {};
+        a.fromIdCheck = true;
+        __cxr_state.applicant = a;
+        restore(); __busy.idCheck = false;
+        renderDeclaration({ DeclarationID: id, amount: amount, Currency: 'MMK' });
+      });
+  }).catch(function (e) {
+    restore(); __busy.idCheck = false;
+    mark('t_idcheck_err', {});
+    if (!inlineError('id-err', 'ID Check မရဘူး: ' + ((e && e.message) || e), '__cxr_idCheckSubmit()'))
+      renderError('ID Check မရဘူး: ' + ((e && e.message) || e), null, '__cxr_retry()');
+  });
+};
+
 // ---------------- boot ----------------
 lsDel('__CEIR_V102_SITEKEY__'); lsDel('__CEIR_V102_SITEKEY_NI__');
 hookTurnstile();
@@ -1677,7 +1778,7 @@ try { var __draft = JSON.parse(lsGet('__CEIR_V107_IMEI_DRAFT__') || '[]');
 clearanceWarmup();
 setTimeout(function () { ensureTurnstile(); }, 800);
 setTimeout(function () {
-  if (checkRunning) return;
+  if (checkRunning || window.__cxr_idMode) return;
   var ps = loadPaystate();
   if (!ps) return;
   var intent = null; try { intent = JSON.parse(lsGet('__CEIR_V108_RESUME_INTENT__') || 'null'); } catch (e) {}

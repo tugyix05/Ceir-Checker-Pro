@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
     private val CEIR_URL = "https://ceir.gov.mm/pay-tax"
 
     private var pendingImei1: String? = null
+    private var pendingIdCheck: Boolean = false
     private var pendingImei2: String? = null
     private var imeiSent = false
     private var booted = false
@@ -168,6 +169,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             pendingImei1 = intent.getStringExtra("imei1")
+            pendingIdCheck = intent.getBooleanExtra("idCheck", false)
             pendingImei2 = intent.getStringExtra("imei2")
             Log.d("CEIR", "Received IMEIs: $pendingImei1, $pendingImei2")
 
@@ -533,17 +535,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun sendImeisToJs() {
-        if (pendingImei1 != null && !imeiSent) {
+        if ((pendingImei1 != null || pendingIdCheck) && !imeiSent) {
             imeiSent = true
             val imei1ToSend = pendingImei1
             val imei2ToSend = pendingImei2 ?: ""
             webView.postDelayed({
                 try {
-                    val js = "window.receiveImeis(" +
+                    val js = if (pendingIdCheck) "window.__cxr_idCheckStart && window.__cxr_idCheckStart();"
+                        else "window.receiveImeis(" +
                             "${JSONObject.quote(imei1ToSend)}, " +
                             "${JSONObject.quote(imei2ToSend)});"
                     webView.evaluateJavascript(js, null)
-                    Log.d("CEIR", "Sent IMEIs to content.js: $imei1ToSend, $imei2ToSend")
+                    Log.d("CEIR", if (pendingIdCheck) "ID CHECK mode" else "Sent IMEIs to content.js")
                 } catch (e: Exception) {
                     Log.e("CEIR", "evaluateJavascript error", e)
                 }
@@ -894,7 +897,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 // Cookies kept. Fresh activity, same IMEIs, panel path again.
                 val i = android.content.Intent(this@MainActivity, MainActivity::class.java).apply {
-                    putExtra("imei1", pendingImei1); putExtra("imei2", pendingImei2 ?: "")
+                    putExtra("imei1", pendingImei1); putExtra("imei2", pendingImei2 ?: ""); putExtra("idCheck", pendingIdCheck)
                 }
                 finish(); startActivity(i)
             }
