@@ -21,10 +21,12 @@ class HistoryDedupeTest {
         imei2: String? = null,
         tax1: String? = "PAID",
         tax2: String? = if (imei2 != null) "PAID" else null,
-        at: Long = 1000L
+        at: Long = 1000L,
+        declarationId: String? = null
     ) = ScanEntity(
         id = id, deviceId = "dev", imei1 = imei1, imei2 = imei2,
-        imei1TaxPayment = tax1, imei2TaxPayment = tax2, scannedAt = at
+        imei1TaxPayment = tax1, imei2TaxPayment = tax2, scannedAt = at,
+        declarationId = declarationId
     )
 
     @Test
@@ -146,5 +148,49 @@ class HistoryDedupeTest {
         val merged = HistoryDedupe.merge(x, row("n", a, b, tax1 = "PAID"), now = 3000L)!!
         val sorted = listOf(y, merged).sortedByDescending { it.scannedAt }
         assertEquals("x", sorted[0].id)
+    }
+
+    @Test
+    fun idOnlyChange_sameResult_updatesId_movesTop_syncReopened() {
+        val existing = row("old", a, b, at = 1000L)
+        val incoming = row("new", a, b, at = 2000L, declarationId = "MM-CR-1")
+        val merged = HistoryDedupe.merge(existing, incoming, now = 2000L)
+        assertNotNull(merged)
+        assertEquals("MM-CR-1", merged!!.declarationId)
+        assertEquals(2000L, merged.scannedAt)
+        assertEquals(0, merged.syncStatus)
+    }
+
+    @Test
+    fun blankIncomingId_neverErasesStoredId() {
+        val existing = row("old", a, b, tax2 = "UNPAID", declarationId = "MM-CR-1")
+        val incoming = row("new", a, b, tax2 = "PAID", declarationId = null)
+        val merged = HistoryDedupe.merge(existing, incoming, now = 2000L)
+        assertEquals("MM-CR-1", merged!!.declarationId)
+    }
+
+    @Test
+    fun newestIdWins_onMerge() {
+        val existing = row("old", a, b, declarationId = "MM-CR-OLD")
+        val incoming = row("new", a, b, declarationId = "MM-CR-NEW")
+        val merged = HistoryDedupe.merge(existing, incoming, now = 2000L)
+        assertEquals("MM-CR-NEW", merged!!.declarationId)
+    }
+
+    @Test
+    fun loadDedupe_winnerBlankId_fillsFromOlder() {
+        val older = row("older", a, b, at = 1000L, declarationId = "MM-CR-1")
+        val newer = row("newer", a, b, at = 2000L)
+        val out = HistoryDedupe.dedupeExisting(listOf(older, newer))
+        assertEquals(1, out.kept.size)
+        assertEquals("MM-CR-1", out.kept[0].declarationId)
+    }
+
+    @Test
+    fun loadDedupe_newestIdWins() {
+        val older = row("older", a, b, at = 1000L, declarationId = "MM-CR-OLD")
+        val newer = row("newer", a, b, at = 2000L, declarationId = "MM-CR-NEW")
+        val out = HistoryDedupe.dedupeExisting(listOf(older, newer))
+        assertEquals("MM-CR-NEW", out.kept[0].declarationId)
     }
 }

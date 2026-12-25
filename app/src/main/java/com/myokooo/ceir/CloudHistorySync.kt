@@ -46,6 +46,7 @@ object CloudHistorySync {
         put("operating_system", scan.operatingSystem ?: JSONObject.NULL)
         put("device_type", scan.deviceType ?: JSONObject.NULL)
         put("allocation_date", scan.allocationDate ?: JSONObject.NULL)
+        put("declaration_id", scan.declarationId ?: JSONObject.NULL)
         put("scanned_at", scan.scannedAt)
     }
 
@@ -67,6 +68,7 @@ object CloudHistorySync {
         operatingSystem = o.optString("operating_system", null)?.takeIf { it != "null" },
         deviceType = o.optString("device_type", null)?.takeIf { it != "null" },
         allocationDate = o.optString("allocation_date", null)?.takeIf { it != "null" },
+        declarationId = o.optString("declaration_id", null)?.takeIf { it != "null" && it.isNotEmpty() },
         scannedAt = o.optLong("scanned_at", System.currentTimeMillis()),
         syncStatus = 1
     )

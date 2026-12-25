@@ -97,7 +97,11 @@ object HistoryDedupe {
         val incResults = resultMap(incoming)
         val setExpanded = !exSet.containsAll(incSet)
         val resultChanged = incResults.any { (imei, r) -> exResults[imei] != r }
-        if (!setExpanded && !resultChanged) return null
+        // vc39 — ID-only change must not be dropped; blank incoming ID
+        // never erases the stored ID, newest non-blank ID wins.
+        val declarationIdChanged = norm(incoming.declarationId) != null &&
+            norm(incoming.declarationId) != norm(existing.declarationId)
+        if (!setExpanded && !resultChanged && !declarationIdChanged) return null
 
         val mergedResults = exResults + incResults
         val imei1 = norm(existing.imei1) ?: incSet.first()
@@ -110,6 +114,7 @@ object HistoryDedupe {
             operatingSystem = norm(incoming.operatingSystem) ?: existing.operatingSystem,
             deviceType = norm(incoming.deviceType) ?: existing.deviceType,
             allocationDate = norm(incoming.allocationDate) ?: existing.allocationDate,
+            declarationId = norm(incoming.declarationId) ?: existing.declarationId,
             scannedAt = now,
             syncStatus = 0,
             syncedAt = null
@@ -173,7 +178,9 @@ object HistoryDedupe {
             val imei2 = norm(winner.imei2) ?: rowSet.firstOrNull { it != imei1 }
             val folded = withResults(winner, imei1, imei2, mergedResults).copy(
                 brand = winner.brand?.takeIf { it.isNotBlank() } ?: row.brand,
-                model = winner.model?.takeIf { it.isNotBlank() } ?: row.model
+                model = winner.model?.takeIf { it.isNotBlank() } ?: row.model,
+                // vc39 — newest row's ID wins; blank winner fills from older.
+                declarationId = norm(winner.declarationId) ?: norm(row.declarationId)
             )
             if (folded != winner) {
                 kept[idx] = folded

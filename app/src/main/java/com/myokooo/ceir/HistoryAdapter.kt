@@ -59,6 +59,10 @@ class HistoryAdapter(
         val imei2RowText: TextView = v.findViewById(R.id.imei2RowText)
         val imei2Badge: TextView = v.findViewById(R.id.imei2Badge)
         val copyBothBtn: Button = v.findViewById(R.id.copyBothBtn)
+        val idRow: LinearLayout = v.findViewById(R.id.idRow)
+        val idLabel: TextView = v.findViewById(R.id.idLabel)
+        val idValueText: TextView = v.findViewById(R.id.idValueText)
+        val idCopyBtn: Button = v.findViewById(R.id.idCopyBtn)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -116,7 +120,10 @@ class HistoryAdapter(
             DensityUtils.scaledSp(holder.imei2RowText, 12f, f)
             DensityUtils.scaledSp(holder.imei1Badge, 10f, f)
             DensityUtils.scaledSp(holder.imei2Badge, 10f, f)
-            DensityUtils.scaledSp(holder.copyBothBtn, 12f, f)
+            DensityUtils.scaledSp(holder.copyBothBtn, 11f, f)
+            DensityUtils.scaledSp(holder.idLabel, 12f, f)
+            DensityUtils.scaledSp(holder.idValueText, 12f, f)
+            DensityUtils.scaledSp(holder.idCopyBtn, 11f, f)
         }
         // Item 3 — expand-tap fix: bind-time `position` goes stale after list
         // changes; always resolve the current adapter position.
@@ -141,15 +148,44 @@ class HistoryAdapter(
             holder.imei2Badge.visibility = View.GONE
         }
 
-        // Copy both — နှိပ်တိုင်း copy ရ, ✓ feedback, reset
-        holder.copyBothBtn.text = "📋 Copy both"
+        // vc39 COPY IMEIs (88x36, no icon) — tint cleared rendered, recycle-safe
+        holder.copyBothBtn.backgroundTintList = null
+        holder.copyBothBtn.tag = item.id
+        holder.copyBothBtn.text = "COPY IMEIs"
         holder.copyBothBtn.setOnClickListener {
             val both = if (hasImei2) "${item.imei1}\n${item.imei2}" else item.imei1
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("IMEIs", both))
             holder.copyBothBtn.text = "✓ Copied"
             Toast.makeText(ctx, "Copy ✓", Toast.LENGTH_SHORT).show()
-            holder.copyBothBtn.postDelayed({ holder.copyBothBtn.text = "📋 Copy both" }, 1500)
+            val boundId = item.id
+            holder.copyBothBtn.postDelayed({
+                if (holder.copyBothBtn.tag == boundId) holder.copyBothBtn.text = "COPY IMEIs"
+            }, 1500)
+        }
+
+        // vc39 ID row below COPY IMEIs; no ID -> GONE + listener cleared
+        val declarationId = item.declarationId?.trim().orEmpty()
+        holder.idCopyBtn.backgroundTintList = null
+        holder.idCopyBtn.tag = item.id
+        holder.idCopyBtn.text = "COPY"
+        if (declarationId.isEmpty()) {
+            holder.idRow.visibility = View.GONE
+            holder.idValueText.text = ""
+            holder.idCopyBtn.setOnClickListener(null)
+        } else {
+            holder.idRow.visibility = View.VISIBLE
+            holder.idValueText.text = declarationId
+            holder.idCopyBtn.setOnClickListener {
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Application ID", declarationId))
+                holder.idCopyBtn.text = "✓ Copied"
+                Toast.makeText(ctx, "Copy ✓", Toast.LENGTH_SHORT).show()
+                val boundId = item.id
+                holder.idCopyBtn.postDelayed({
+                    if (holder.idCopyBtn.tag == boundId) holder.idCopyBtn.text = "COPY"
+                }, 1500)
+            }
         }
 
         holder.deleteBtn.setOnClickListener { onDelete(item) }

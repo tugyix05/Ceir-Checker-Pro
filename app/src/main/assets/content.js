@@ -1513,6 +1513,8 @@ window.__cxr_submitRegister = function (btn) {
     var did = reg.DeclarationID || reg.declarationId || j.DeclarationID || '';
     if (!(reason === 'SUCCESSFUL_REGISTRATION' || did)) throw new Error(j.ErrorMessage || j.errorMessage || ('Register API ' + r.status));
     __cxr_state.declarationId = did;
+    // vc39 — ID appeared: save to History at once (local bridge, no token).
+    try { if (did && window.Android && Android.saveDeclarationId) Android.saveDeclarationId(did, (__cxr_state.imeis || []).join(',')); } catch (e) {}
     __cxr_state.declarationHash = reg.DeclarationHash || reg.declarationHash || j.DeclarationHash || '';
     __cxr_state.amount = reg.amount != null ? reg.amount : '';
     __cxr_state.currency = reg.Currency || reg.currency || 'MMK';

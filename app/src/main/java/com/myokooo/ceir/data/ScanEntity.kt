@@ -28,6 +28,8 @@ data class ScanEntity(
     val operatingSystem: String? = null,
     val deviceType: String? = null,
     val allocationDate: String? = null,
+    // vc39 — Application ID from register response, saved with IMEI row
+    val declarationId: String? = null,
 
     // Metadata
     val scannedAt: Long = System.currentTimeMillis(),

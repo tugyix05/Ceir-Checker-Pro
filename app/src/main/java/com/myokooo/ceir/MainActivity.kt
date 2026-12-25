@@ -764,6 +764,52 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * vc39 — register response ID, saved immediately with its IMEI row.
+     * Existing row: newest ID wins, sync reopened. No row: minimal row
+     * created so the ID is never lost; later check dedupe merges it.
+     * Failure here must never break Register/Evidence/Pay flow.
+     */
+    private fun saveDeclarationIdToHistory(declarationId: String, imeisCsv: String) {
+        val did = declarationId.trim()
+        val imeis = imeisCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        if (did.isEmpty() || imeis.isEmpty()) return
+        lifecycleScope.launch {
+            try {
+                val deviceId = android.provider.Settings.Secure.getString(
+                    contentResolver,
+                    android.provider.Settings.Secure.ANDROID_ID
+                ) ?: "unknown"
+                val incoming = ScanEntity(
+                    deviceId = deviceId,
+                    imei1 = imeis[0],
+                    imei2 = imeis.getOrNull(1),
+                    declarationId = did,
+                    scannedAt = System.currentTimeMillis(),
+                    syncStatus = 0
+                )
+                val dao = AppDatabase.get(applicationContext).scanDao()
+                val existing = HistoryDedupe.findMatch(dao.getAllOnce(), incoming)
+                if (existing == null) {
+                    dao.insert(incoming)
+                } else if (existing.declarationId?.trim() != did) {
+                    dao.insert(
+                        existing.copy(
+                            declarationId = did,
+                            scannedAt = System.currentTimeMillis(),
+                            syncStatus = 0,
+                            syncedAt = null
+                        )
+                    )
+                }
+                scheduleSync()
+                Log.d("CEIR", "declarationId saved hasId=true")
+            } catch (e: Exception) {
+                Log.e("CEIR", "declarationId save error hasId=true", e)
+            }
+        }
+    }
+
     inner class WebAppInterface {
 
         /**
@@ -904,6 +950,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }.start()
         }
+        @JavascriptInterface
+        fun saveDeclarationId(declarationId: String, imeisCsv: String) {
+            saveDeclarationIdToHistory(declarationId, imeisCsv)
+        }
+
         @JavascriptInterface
         fun copyText(text: String) {
             runOnUiThread { copyToClipboard(text) }

@@ -3,6 +3,7 @@
      HistoryAdapter scales padding/fonts proportionally at runtime
      (card height = list height ÷ 9). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/cardRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -219,13 +220,70 @@
 
         <Button
             android:id="@+id/copyBothBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="📋 Copy both"
-            android:textSize="12sp"
+            android:layout_width="88dp"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:singleLine="true"
+            android:includeFontPadding="false"
+            android:text="COPY IMEIs"
+            android:textSize="11sp"
+            android:textStyle="bold"
             android:textColor="#A1A1AA"
             android:background="@drawable/bg_btn_ghost"
+            app:backgroundTint="@null"
             android:stateListAnimator="@null" />
+
+        <LinearLayout
+            android:id="@+id/idRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="8dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/idLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="ID"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:textColor="#FFC400" />
+
+            <TextView
+                android:id="@+id/idValueText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:text="—"
+                android:textSize="12sp"
+                android:fontFamily="monospace"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textColor="#F5F5F4" />
+
+            <Button
+                android:id="@+id/idCopyBtn"
+                android:layout_width="100dp"
+                android:layout_height="32dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:singleLine="true"
+                android:includeFontPadding="false"
+                android:text="COPY"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="#FFC400"
+                android:background="@drawable/bg_btn_ghost"
+                app:backgroundTint="@null"
+                android:stateListAnimator="@null" />
+        </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>

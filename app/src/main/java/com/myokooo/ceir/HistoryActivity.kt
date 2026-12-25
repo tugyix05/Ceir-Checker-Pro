@@ -204,6 +204,7 @@ class HistoryActivity : AppCompatActivity() {
                     imei2TaxPayment = col(row, "IMEI2 Tax").takeIf { it.isNotBlank() },
                     imei2BlockingStatus = col(row, "IMEI2 Blocking").takeIf { it.isNotBlank() },
                     brand = col(row, "Brand").takeIf { it.isNotBlank() },
+                    declarationId = col(row, "Application ID").takeIf { it.isNotBlank() },
                     model = col(row, "Model").takeIf { it.isNotBlank() },
                     scannedAt = scannedAt,
                     syncStatus = 0 // pending — Bee unlock flushes it to cloud
@@ -276,7 +277,7 @@ class HistoryActivity : AppCompatActivity() {
 
     private fun buildCsv(list: List<ScanEntity>): String {
         val sb = StringBuilder()
-        sb.append("IMEI 1,IMEI 2,IMEI1 Status,IMEI1 Tax,IMEI1 Blocking,IMEI2 Status,IMEI2 Tax,IMEI2 Blocking,Brand,Model,Scanned At\n")
+        sb.append("IMEI 1,IMEI 2,IMEI1 Status,IMEI1 Tax,IMEI1 Blocking,IMEI2 Status,IMEI2 Tax,IMEI2 Blocking,Brand,Model,Scanned At,Application ID\n")
         for (s in list) {
             sb.append(escape(s.imei1)).append(',')
                 .append(escape(s.imei2 ?: "")).append(',')
@@ -288,7 +289,8 @@ class HistoryActivity : AppCompatActivity() {
                 .append(escape(s.imei2BlockingStatus ?: "")).append(',')
                 .append(escape(s.brand ?: "")).append(',')
                 .append(escape(s.model ?: "")).append(',')
-                .append(escape(dateFmt.format(Date(s.scannedAt))))
+                .append(escape(dateFmt.format(Date(s.scannedAt)))).append(',')
+                .append(escape(s.declarationId ?: ""))
                 .append('\n')
         }
         return sb.toString()
