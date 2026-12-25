@@ -1756,10 +1756,12 @@ window.__cxr_idCheckStart = function () {
   }).catch(function () { mark('t_idcheck_widget_render', { ok: false }); });
 };
 function idBranchOf(state, source) {
-  // Dex exact: source never decides branch. UNPAID=Pay, PAID=done, others stop.
+  // Source never decides branch. UNPAID=Pay, PAID=done, NEW=completed
+  // (portal: Application completed, wait approval), others stop.
   var bs = String(state || '').toUpperCase();
   if (bs === 'PAID') return 'paid';
   if (bs === 'UNPAID') return 'pay';
+  if (bs === 'NEW') return 'completed';
   return 'unknown';
 }
 window.__cxr_idBranchOf = idBranchOf;
@@ -1798,6 +1800,11 @@ window.__cxr_idCheckSubmit = function (btn) {
     __cxr_state.collectingSum = rs.collectingSum || null;
     __cxr_state.basePriceSum = rs.basePriceSum != null ? rs.basePriceSum : null;
     __cxr_state.idCheckAt = Date.now();
+    if (branch === 'completed') {
+      restore(); __busy.idCheck = false;
+      renderDone();
+      return null;
+    }
     if (branch === 'unknown') throw new Error('Status မသိသေးဘူး (' + bs + ') — ဆက်မလုပ်ဘူး');
     if (branch === 'paid') {
       restore(); __busy.idCheck = false;
