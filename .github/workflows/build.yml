@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: vc40 COPY IMEIs gold controls
-        run: python3 tools/ceir_vc40_controls.py
+        run: python3 tools/ceir_vc41_controls.py
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
