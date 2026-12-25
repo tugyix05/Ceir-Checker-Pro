@@ -230,8 +230,8 @@
             android:text="COPY IMEIs"
             android:textSize="11sp"
             android:textStyle="bold"
-            android:textColor="#A1A1AA"
-            android:background="@drawable/bg_btn_ghost"
+            android:textColor="#FFC400"
+            android:background="@drawable/bg_btn_ghost_gold"
             app:backgroundTint="@null"
             android:stateListAnimator="@null" />
 
