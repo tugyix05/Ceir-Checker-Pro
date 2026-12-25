@@ -228,6 +228,7 @@
             android:singleLine="true"
             android:includeFontPadding="false"
             android:text="COPY IMEIs"
+            android:textAllCaps="false"
             android:textSize="11sp"
             android:textStyle="bold"
             android:textColor="#FFC400"
