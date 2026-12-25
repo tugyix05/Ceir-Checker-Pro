@@ -150,6 +150,7 @@ class HistoryAdapter(
 
         // vc39 COPY IMEIs (88x36, no icon) — tint cleared rendered, recycle-safe
         holder.copyBothBtn.backgroundTintList = null
+        holder.copyBothBtn.isAllCaps = false
         holder.copyBothBtn.tag = item.id
         holder.copyBothBtn.text = "COPY IMEIs"
         holder.copyBothBtn.setOnClickListener {
