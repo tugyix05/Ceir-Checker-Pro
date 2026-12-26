@@ -226,8 +226,8 @@ class TurnstileTokenProvider(
     companion object {
         // Dex page context: check-status (exact query/trailing form UNKNOWN).
         private const val CHECK_STATUS_URL = "https://ceir.gov.mm/check-status"
-        // Safety guard only: page load + api.js poll (41x250ms) + 40s token.
-        private const val WATCHDOG_MS = 75_000L
+        // Safety guard only: page load + api.js poll (41x250ms) + 120s diagnostic token window (vc50).
+        private const val WATCHDOG_MS = 150_000L // vc50 diagnostic: 120s token window
 
         // Fresh-page mint script. Dex-proven pieces kept exact:
         // api.js loading (vc45), appearance/execution (vc43, passed in),
@@ -266,7 +266,16 @@ var holder = null;
 var wid = null;
 // vc48 diagnostics only (markers/counts/state, no values). All try/catch,
 // no extra render/execute/reset, no mint-path delays.
-var diag = { errHook: 0, mutAdd: 0, mutRemove: 0, iframeAdd: 0, iframeRemove: 0, holderRemoved: 0, intersectFired: false };
+var diag = { errHook: 0, mutAdd: 0, mutRemove: 0, iframeAdd: 0, iframeRemove: 0, holderRemoved: 0, intersectFired: false,
+  pmCount: 0, pmCfCount: 0, hbTicks: 0, hbMaxLag: 0, hbLast: 0, rafCount: 0, rafLast: 0 };
+// vc50 diagnostics only: postMessage counts (origin exact, no data), heartbeat lag, rAF count.
+try { window.addEventListener('message', function (e) { try { diag.pmCount++; if (e && e.origin === 'https://challenges.cloudflare.com') diag.pmCfCount++; } catch (x) {} }, true); } catch (e) {}
+try {
+  diag.hbLast = Date.now();
+  setInterval(function () { try { var n = Date.now(); var lag = n - diag.hbLast - 1000; if (lag > diag.hbMaxLag) diag.hbMaxLag = lag; diag.hbLast = n; diag.hbTicks++; } catch (x) {} }, 1000);
+  var rafLoop = function () { try { diag.rafCount++; if (!done) requestAnimationFrame(rafLoop); } catch (x) {} };
+  requestAnimationFrame(rafLoop);
+} catch (e) {}
 function diagClean(m) {
   try { return String(m || '').replace(/0x[0-9A-Za-z_-]+/g, '0x...').replace(/[0-9]{6,}/g, '#').slice(0, 200); } catch (e) { return ''; }
 }
@@ -296,7 +305,13 @@ function tsProbe(phase) {
       shadow_root: !!(holder && holder.shadowRoot),
       mut_add: diag.mutAdd, mut_remove: diag.mutRemove,
       iframe_add: diag.iframeAdd, iframe_remove: diag.iframeRemove,
-      holder_removed: diag.holderRemoved, intersect_fired: diag.intersectFired };
+      holder_removed: diag.holderRemoved, intersect_fired: diag.intersectFired,
+      timeout_ms: 120000, pm_count: diag.pmCount, pm_cf_count: diag.pmCfCount,
+      hb_ticks: diag.hbTicks, hb_max_lag: diag.hbMaxLag, raf_count: diag.rafCount,
+      hw_concurrency: (navigator.hardwareConcurrency || 0),
+      device_memory: (navigator.deviceMemory || 0),
+      has_focus: !!(document.hasFocus && document.hasFocus()),
+      active_tag: (document.activeElement && document.activeElement.tagName) || '' };
     try {
       if (holder) {
         var r = holder.getBoundingClientRect();
@@ -313,6 +328,11 @@ function tsProbe(phase) {
       var byInit = {};
       ents.forEach(function (en) { byInit[en.initiatorType || '?'] = (byInit[en.initiatorType || '?'] || 0) + 1; });
       f.cf_initiators = JSON.stringify(byInit).slice(0, 120);
+      f.cf_entries = ents.slice(0, 8).map(function (en) {
+        var seg = '';
+        try { seg = new URL(en.name).pathname.split('/').filter(Boolean)[0] || ''; } catch (x) {}
+        return seg.slice(0, 24) + '@' + Math.round(en.startTime) + '+' + Math.round(en.duration) + ':' + (en.initiatorType || '?').slice(0, 10);
+      }).join(',').slice(0, 320);
     } catch (e) {}
     try {
       if (window.turnstile && wid != null) {
@@ -358,7 +378,7 @@ function diagObservers() {
     if (document.body) mo.observe(document.body, { childList: true });
   } catch (e) { mark('t_diag_mut_err', { widget_id: ACTION }); }
 }
-mark('t_native_mint_start', { action: ACTION, page: 'check-status', appearance: APPEARANCE, execution: EXECUTION, challenge_title: /just a moment|attention required/i.test(String(document.title || '')) });
+mark('t_native_mint_start', { action: ACTION, timeout_ms: 120000, diag_window: 'vc50-120s', page: 'check-status', appearance: APPEARANCE, execution: EXECUTION, challenge_title: /just a moment|attention required/i.test(String(document.title || '')) });
 tsProbe('start');
 // vc45 dex exact api.js loading: if window.turnstile exists, no inject.
 // If a Turnstile script tag already exists, no inject; poll 250ms x41.
@@ -420,16 +440,16 @@ ensureTurnstile(function (ok) {
   window._turnstileRenderedForAction = true;
   try { window.__tsRef = window.turnstile; } catch (e) {}
   tsProbe('render');
-  [1500, 3500, 8000].forEach(function (ms) { setTimeout(function () { if (!done) tsProbe('probe' + ms); }, ms); });
+  [1500, 3500, 8000, 15000, 30000, 60000, 90000].forEach(function (ms) { setTimeout(function () { if (!done) tsProbe('probe' + ms); }, ms); });
   mark('t_widget_ready', { widget_id: ACTION, ready: true });
   setTimeout(function () { try { var ifr = holder.querySelector('iframe'); var hr = holder.getBoundingClientRect(); var ir = ifr ? ifr.getBoundingClientRect() : null; var cm = String(navigator.userAgent || '').match(/Chrome\/(\d+)/); mark('t_webview', { widget_id: ACTION, chrome_major: cm ? parseInt(cm[1], 10) : 0, holder_w: Math.round(hr.width), holder_h: Math.round(hr.height), iframe_present: !!ifr, iframe_w: ir ? Math.round(ir.width) : 0, iframe_h: ir ? Math.round(ir.height) : 0 }); } catch (e) {} }, 1000);
-  // 40s token timeout kept, one attempt (existing app form).
+  // vc50 diagnostic-only: 120s token window (dex duration UNKNOWN), one attempt.
   setTimeout(function () {
     if (done) return;
-    mark('t_token_err', { widget_id: ACTION, code: 'timeout' });
+    mark('t_token_err', { widget_id: ACTION, code: 'timeout', timeout_ms: 120000 });
     tsProbe('end');
     finishError('timeout');
-  }, 40000);
+  }, 120000);
   setTimeout(function () { if (!done) mark('t_6s_no_token', { widget_id: ACTION, interactive_check: true }); }, 6000);
   // Poll getResponse: catches a token whose callback never fired.
   var iv2 = setInterval(function () {

@@ -288,7 +288,7 @@ function freshTokenSlot(action, slot) {
       }
       var reqId = 'ts' + (++__tsNativeSeq);
       var entry = { k: k, resolve: resolve, reject: reject, guard: null };
-      // Safety guard only: native watchdog (75s) normally answers
+      // Safety guard only: native watchdog (150s vc50 diagnostic) normally answers
       // first; this keeps the promise from hanging if bridge is lost.
       entry.guard = setTimeout(function () {
         if (__tsNativePending[reqId] === entry) {
@@ -296,7 +296,7 @@ function freshTokenSlot(action, slot) {
           mark('t_token_err', { widget_id: k, code: 'bridge-timeout' });
           reject(new Error('token timeout (' + k + ')'));
         }
-      }, 80000);
+      }, 155000); // vc50 diagnostic 120s window
       __tsNativePending[reqId] = entry;
       mark('t_native_mint', { widget_id: k, action: action, appearance: tsAppearance(action), execution: tsExecution(action) });
       try {
