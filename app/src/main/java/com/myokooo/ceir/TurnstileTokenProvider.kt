@@ -220,7 +220,7 @@ class TurnstileTokenProvider(
             .replace("__SITEKEY__", JSONObject.quote(req.sitekey))
             .replace("__APPEARANCE__", JSONObject.quote(req.appearance))
             .replace("__EXECUTION__", JSONObject.quote(req.execution))
-            .replace("__THEME__", JSONObject.quote(if (req.dark) "dark" else "light"))
+            .replace("__THEME__", JSONObject.quote("dark")) // vc48 dex: theme dark always
     }
 
     companion object {
@@ -263,11 +263,100 @@ function tsScriptCount() {
   try { return document.querySelectorAll('script[src*="challenges.cloudflare.com/turnstile"]').length; } catch (e) { return 0; }
 }
 var holder = null;
+var wid = null;
+// vc48 diagnostics only (markers/counts/state, no values). All try/catch,
+// no extra render/execute/reset, no mint-path delays.
+var diag = { errHook: 0, mutAdd: 0, mutRemove: 0, iframeAdd: 0, iframeRemove: 0, holderRemoved: 0, intersectFired: false };
+function diagClean(m) {
+  try { return String(m || '').replace(/0x[0-9A-Za-z_-]+/g, '0x...').replace(/[0-9]{6,}/g, '#').slice(0, 200); } catch (e) { return ''; }
+}
+try {
+  var prevOnError = window.onerror;
+  window.onerror = function (msg, src, line) {
+    try { if (diag.errHook < 5) { diag.errHook++; mark('t_diag_error', { kind: 'onerror', msg: diagClean(msg), line: line || 0 }); } } catch (e) {}
+    if (prevOnError) return prevOnError.apply(this, arguments);
+    return false;
+  };
+  var prevConsoleError = console.error;
+  console.error = function () {
+    try { if (diag.errHook < 5) { diag.errHook++; mark('t_diag_error', { kind: 'console', msg: diagClean(Array.prototype.join.call(arguments, ' ')) }); } } catch (e) {}
+    return prevConsoleError.apply(console, arguments);
+  };
+} catch (e) {}
 function tsProbe(phase) {
   try {
-    var ifr = holder ? holder.querySelectorAll('iframe').length : document.querySelectorAll('iframe[src*="challenges.cloudflare.com"]').length;
-    mark('t_ts_probe', { widget_id: ACTION, phase: phase, script_count: tsScriptCount(), iframe_count: ifr, ref_same: !!(window.__tsRef && window.turnstile === window.__tsRef) });
+    var ifr = holder ? holder.querySelectorAll('iframe').length : 0;
+    var f = { widget_id: ACTION, phase: phase, script_count: tsScriptCount(), iframe_count: ifr,
+      ref_same: !!(window.__tsRef && window.turnstile === window.__tsRef),
+      doc_iframes: document.querySelectorAll('iframe').length,
+      vis_state: document.visibilityState || '', doc_hidden: !!document.hidden,
+      holder_connected: !!(holder && holder.isConnected),
+      holder_children: holder ? holder.childNodes.length : -1,
+      holder_html_len: holder ? holder.innerHTML.length : -1,
+      shadow_root: !!(holder && holder.shadowRoot),
+      mut_add: diag.mutAdd, mut_remove: diag.mutRemove,
+      iframe_add: diag.iframeAdd, iframe_remove: diag.iframeRemove,
+      holder_removed: diag.holderRemoved, intersect_fired: diag.intersectFired };
+    try {
+      if (holder) {
+        var r = holder.getBoundingClientRect();
+        f.rect_w = Math.round(r.width); f.rect_h = Math.round(r.height);
+        f.rect_x = Math.round(r.x); f.rect_y = Math.round(r.y);
+        var cs = window.getComputedStyle(holder);
+        f.css_display = cs.display; f.css_visibility = cs.visibility; f.css_opacity = cs.opacity;
+      }
+    } catch (e) {}
+    try {
+      var ents = performance.getEntriesByType('resource').filter(function (en) { return en.name.indexOf('challenges.cloudflare.com') >= 0; });
+      f.cf_req_count = ents.length;
+      f.cf_last_dur = ents.length ? Math.round(ents[ents.length - 1].duration) : -1;
+      var byInit = {};
+      ents.forEach(function (en) { byInit[en.initiatorType || '?'] = (byInit[en.initiatorType || '?'] || 0) + 1; });
+      f.cf_initiators = JSON.stringify(byInit).slice(0, 120);
+    } catch (e) {}
+    try {
+      if (window.turnstile && wid != null) {
+        var g = window.turnstile.getResponse(wid);
+        f.getresp_type = typeof g; f.getresp_len = g ? String(g).length : 0;
+        if (window.turnstile.isExpired) f.is_expired = !!window.turnstile.isExpired(wid);
+      } else { f.getresp_type = 'no-widget'; f.getresp_len = 0; }
+    } catch (e) { f.getresp_type = 'throws'; f.getresp_err = (e && e.name) || 'Error'; }
+    mark('t_ts_probe', f);
   } catch (e) {}
+}
+function diagObservers() {
+  try {
+    var io = new IntersectionObserver(function (entries) {
+      try {
+        diag.intersectFired = true;
+        var en = entries[entries.length - 1];
+        mark('t_diag_intersect', { widget_id: ACTION, is_intersecting: !!en.isIntersecting, ratio: Math.round(en.intersectionRatio * 100) / 100 });
+      } catch (e) {}
+    }, { threshold: [0, 0.01, 0.5, 1] });
+    io.observe(holder);
+    setTimeout(function () { if (!diag.intersectFired) mark('t_diag_intersect_none', { widget_id: ACTION, by_ms: 5000 }); }, 5000);
+  } catch (e) { mark('t_diag_intersect_err', { widget_id: ACTION }); }
+  try {
+    var mo = new MutationObserver(function (muts) {
+      try {
+        muts.forEach(function (m) {
+          m.addedNodes.forEach(function (n) {
+            diag.mutAdd++;
+            if (n.tagName === 'IFRAME') { diag.iframeAdd++; mark('t_diag_iframe_add', { widget_id: ACTION, count: diag.iframeAdd }); }
+            else if (diag.mutAdd <= 5) mark('t_diag_mut_add', { widget_id: ACTION, tag: n.tagName || 'text', count: diag.mutAdd });
+          });
+          m.removedNodes.forEach(function (n) {
+            diag.mutRemove++;
+            if (n === holder) { diag.holderRemoved++; mark('t_diag_holder_removed', { widget_id: ACTION, count: diag.holderRemoved }); }
+            if (n.tagName === 'IFRAME') { diag.iframeRemove++; mark('t_diag_iframe_remove', { widget_id: ACTION, count: diag.iframeRemove }); }
+            else if (diag.mutRemove <= 5) mark('t_diag_mut_remove', { widget_id: ACTION, tag: n.tagName || 'text', count: diag.mutRemove });
+          });
+        });
+      } catch (e) {}
+    });
+    mo.observe(holder, { childList: true, subtree: true });
+    if (document.body) mo.observe(document.body, { childList: true });
+  } catch (e) { mark('t_diag_mut_err', { widget_id: ACTION }); }
 }
 mark('t_native_mint_start', { action: ACTION, page: 'check-status', appearance: APPEARANCE, execution: EXECUTION, challenge_title: /just a moment|attention required/i.test(String(document.title || '')) });
 tsProbe('start');
@@ -305,11 +394,12 @@ ensureTurnstile(function (ok) {
   holder.setAttribute('data-ext-widget', '1');
   (document.body || document.documentElement).appendChild(holder);
   mark('t_widget_render', { widget_id: ACTION, action: ACTION, creator: 'native-fresh', rect_w: 320, rect_h: 200, appearance: APPEARANCE, execution: EXECUTION, sitekey_src: 'per-action' });
-  var wid = null;
+  diagObservers();
+  mark('t_diag_render_vis', { widget_id: ACTION, vis_state: document.visibilityState || '', doc_hidden: !!document.hidden, theme: THEME, size_unset: true });
   try {
     wid = window.turnstile.render(holder, {
       sitekey: SITEKEY, action: ACTION,
-      theme: THEME, appearance: APPEARANCE, execution: EXECUTION, size: 'normal',
+      theme: THEME, appearance: APPEARANCE, execution: EXECUTION,
       callback: function (t) { mark('t_token_ok', { widget_id: ACTION, token_len: String(t || '').length }); finishToken(t); },
       'before-interactive-callback': function () {
         // Dex interactive dialog UNKNOWN (missing class): marker only, no invented dialog.
