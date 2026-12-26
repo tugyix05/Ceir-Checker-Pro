@@ -100,7 +100,7 @@ class MainActivity : AppCompatActivity() {
     }
     private fun addLogLine(line: String) {
         logLines.add(logLevelOf(line) to line)
-        while (logLines.size > 300) logLines.removeAt(0)
+        while (logLines.size > 1000) logLines.removeAt(0) // vc51 log cap 1000
         renderLog()
     }
     private fun renderLog() {

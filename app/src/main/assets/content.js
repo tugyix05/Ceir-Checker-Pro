@@ -296,7 +296,7 @@ function freshTokenSlot(action, slot) {
           mark('t_token_err', { widget_id: k, code: 'bridge-timeout' });
           reject(new Error('token timeout (' + k + ')'));
         }
-      }, 155000); // vc50 diagnostic 120s window
+      }, 570000); // vc51: 2 attempts x (api 120s + token 120s) + margin
       __tsNativePending[reqId] = entry;
       mark('t_native_mint', { widget_id: k, action: action, appearance: tsAppearance(action), execution: tsExecution(action) });
       try {
@@ -360,12 +360,12 @@ function mintTokenRetry(act, tries) {
   }
   return go(1);
 }
-function apiCall(method, path, body, preTokenP) {
+function apiCall(method, path, body, preTokenP, mintTries) {
   var act = actionForEndpoint(path);
   function attempt(n, challengeRetried) {
     var tokP = (n === 1 && preTokenP)
-      ? preTokenP.then(function (t) { return t ? t : mintTokenRetry(act, 3); })
-      : mintTokenRetry(act, 3);
+      ? preTokenP.then(function (t) { return t ? t : mintTokenRetry(act, mintTries || 3); })
+      : mintTokenRetry(act, mintTries || 3);
     return tokP.then(function (token) {
       if (!token) throw new Error('token empty (' + act + ')');
       console.log('[CEIR] token ok action=' + act + ' len=' + String(token).length);
@@ -381,8 +381,8 @@ function apiCall(method, path, body, preTokenP) {
   }
   return attempt(1, false);
 }
-function apiJSON(method, path, body, preTokenP) {
-  return apiCall(method, path, body, preTokenP).then(function (r) {
+function apiJSON(method, path, body, preTokenP, mintTries) {
+  return apiCall(method, path, body, preTokenP, mintTries).then(function (r) {
     var j = null;
     try { j = JSON.parse(r.text); } catch (e) {}
     r.json = j;
@@ -750,7 +750,7 @@ function doCheck(imei1, imei2) {
 function finishPaid(list) {
   progress('Paid ✓');
   var first = (list && list[0]) || {};
-  return apiJSON('GET', '/openapi/API/Device/personal-device-info?imei=' + encodeURIComponent(first.IMEI || ''), null)
+  return apiJSON('GET', '/openapi/API/Device/personal-device-info?imei=' + encodeURIComponent(first.IMEI || ''), null, null, 1) // vc51 device-data fallback: fail -> renderPaid from verify
     .then(function (r) { return r.json || {}; }, function () { return {}; })
     .then(function (info) {
       var t = tacForResult(first, info);
@@ -765,7 +765,7 @@ function finishUnpaid(list, imeis) {
   progress('Loading device info...');
   setLoadMsg('Loading device info...');
   console.log('[CEIR] stage: device-info-start');
-  return apiJSON('GET', '/openapi/API/Device/personal-device-info?imei=' + encodeURIComponent(imeis[0]), null)
+  return apiJSON('GET', '/openapi/API/Device/personal-device-info?imei=' + encodeURIComponent(imeis[0]), null, null, 1) // vc51 device-data fallback: fail -> renderUnpaid from verify
     .then(function (r) {
       console.log('[CEIR] stage: device-info-done ok=' + r.ok);
       var info = r.json || {};
