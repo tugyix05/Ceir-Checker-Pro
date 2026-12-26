@@ -125,7 +125,6 @@ class MainActivity : AppCompatActivity() {
     private var booted = false
 
     /** CEIR TEST: selected UA sent to WebView. */
-    private var chromeUA: String = ""
     private var checkStartMs: Long = 0L
 
     // PANEL: real UA only, "; wv" stripped. No fake UA, cookies never cleared.
@@ -214,20 +213,26 @@ class MainActivity : AppCompatActivity() {
             setupLoadingBar()
             startLoadingBarAnimation()
 
+            // vc44: WebView settings dex-exact (TurnstileTokenProvider).
+            // UA untouched: default keeps "; wv" so Cloudflare sees a real
+            // WebView, not a spoofed browser (bot-signal mismatch).
             webView.settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = true
-                allowFileAccess = true
-                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                val defaultUA = userAgentString
-                chromeUA = defaultUA.replace("; wv", "")
-                userAgentString = chromeUA
-                Log.d("CEIR", "UA wv=${chromeUA.contains("; wv")}")
+                databaseEnabled = false
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                javaScriptCanOpenWindowsAutomatically = false
+                mediaPlaybackRequiresUserGesture = false
+                Log.d("CEIR", "UA wv=${userAgentString.contains("; wv")}")
             }
 
             android.webkit.CookieManager.getInstance().setAcceptCookie(true)
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+            android.webkit.CookieManager.getInstance().flush()
 
             webView.addJavascriptInterface(WebAppInterface(), "Android")
 
