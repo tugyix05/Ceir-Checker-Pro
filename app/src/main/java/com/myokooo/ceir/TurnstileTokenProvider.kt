@@ -316,7 +316,7 @@ class TurnstileTokenProvider(
 
         @JavascriptInterface
         fun onInteractive() {
-            // vc53: before-interactive / 6s check -> show widget dialog.
+            // vc54 dex: 6s onInteractiveNeeded only -> show widget dialog.
             showInteractive(req, "interactive")
         }
 
@@ -350,13 +350,15 @@ class TurnstileTokenProvider(
         // api.js loading (vc45), appearance/execution (vc43, passed in),
         // 40s token timeout + 6s interactive marker (vc42/vc43),
         // diagnostics probes script_count/iframe_count/ref_same, no values.
+        // vc54 dex overlay exact (smali buildInjectionScript): opaque overlay
+        // built before api.js wait, widget renders inside it, page+site
+        // widget covered. Phone decisions kept: 120s window, api poll 120s,
+        // retry all codes (native), dialog onscreen move at 6s interactive.
         private val MINT_JS = """
 (function () {
 'use strict';
 var ACTION = __ACTION__;
 var SITEKEY = __SITEKEY__;
-var APPEARANCE = __APPEARANCE__;
-var EXECUTION = __EXECUTION__;
 var THEME = __THEME__;
 var ATTEMPT = __ATTEMPT__;
 var done = false;
@@ -371,100 +373,134 @@ function mark(name, fields) {
 }
 function finishToken(t) { if (done) return; done = true; try { TurnstileBridge.onToken(t); } catch (e) {} }
 function finishError(code) { if (done) return; done = true; try { TurnstileBridge.onError(String(code || 'error')); } catch (e) {} }
-function tsScriptCount() {
-  try { return document.querySelectorAll('script[src*="challenges.cloudflare.com/turnstile"]').length; } catch (e) { return 0; }
+if (window._turnstileInjectedForAction === ACTION) return;
+window._turnstileInjectedForAction = ACTION;
+var existingOverlay = document.getElementById('turnstile-app-overlay');
+if (existingOverlay) {
+    try { existingOverlay.remove(); } catch(e) {}
 }
-var holder = null;
-var wid = null;
-mark('t_native_mint_start', { action: ACTION, timeout_ms: 120000, page: 'check-status', appearance: APPEARANCE, execution: EXECUTION });
-// vc51: api.js wait up to token window (120s), dex no-double-inject guards kept.
-// Field: api-not-ready at 10.5s on slow data with old 250ms x41 poll.
-function ensureTurnstile(cb) {
-  if (window.turnstile && window.turnstile.render) { cb(true); return; }
-  if (!window._turnstileInjectedForAction && tsScriptCount() === 0) {
-    window._turnstileInjectedForAction = true;
-    try {
-      var sc = document.createElement('script');
-      sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      sc.async = true;
-      document.head.appendChild(sc);
-    } catch (e) {}
-  }
-  var polls = 0;
-  var iv = setInterval(function () {
-    polls++;
-    if (window.turnstile && window.turnstile.render) { clearInterval(iv); cb(true); }
-    else if (polls > 480) { clearInterval(iv); cb(false); }
-  }, 250);
+var overlay = document.createElement('div');
+overlay.id = 'turnstile-app-overlay';
+overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:#0F172A;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:#F8FAFC;padding:12px;box-sizing:border-box;overflow:hidden;';
+var widgetBox = document.createElement('div');
+widgetBox.id = 'turnstile-widget-target';
+widgetBox.style.cssText = 'min-height:65px;display:flex;align-items:center;justify-content:center;';
+var statusText = document.createElement('div');
+statusText.id = 'turnstile-status-text';
+statusText.style.cssText = 'margin-top:10px;font-size:12px;color:#94A3B8;text-align:center;';
+statusText.innerText = 'လုံခြုံရေး စစ်ဆေးနေပါသည် (Cloudflare Turnstile)...';
+var errorPanel = document.createElement('div');
+errorPanel.id = 'turnstile-error-panel';
+errorPanel.style.cssText = 'display:none;margin-top:10px;padding:8px 12px;background:rgba(239,68,68,0.2);border:1px solid #EF4444;border-radius:6px;color:#FCA5A5;font-size:12px;text-align:center;';
+overlay.appendChild(widgetBox);
+overlay.appendChild(statusText);
+overlay.appendChild(errorPanel);
+if (document.body) {
+    document.body.appendChild(overlay);
+} else {
+    document.documentElement.appendChild(overlay);
 }
-ensureTurnstile(function (ok) {
-  if (done) return;
-  if (!ok) {
-    mark('t_token_err', { widget_id: ACTION, code: 'api-not-ready' });
-    finishError('api-not-ready');
-    return;
-  }
-  holder = document.createElement('div');
-  holder.style.cssText = 'position:fixed;top:0;left:0;width:320px;height:200px;min-height:65px;margin:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;';
-  holder.setAttribute('data-ext-widget', '1');
-  (document.body || document.documentElement).appendChild(holder);
-  mark('t_widget_render', { widget_id: ACTION, action: ACTION, appearance: APPEARANCE, execution: EXECUTION });
-  try {
-    wid = window.turnstile.render(holder, {
-      sitekey: SITEKEY, action: ACTION,
-      theme: THEME, appearance: APPEARANCE, execution: EXECUTION,
-      callback: function (t) { mark('t_token_ok', { widget_id: ACTION, token_len: String(t || '').length }); finishToken(t); },
-      'before-interactive-callback': function () {
-        mark('t_clearance_tap', { required: true, widget_id: ACTION, note: 'turnstile-manual' });
-        try { TurnstileBridge.onInteractive(); } catch (e) {}
-      },
-      'after-interactive-callback': function () { try { TurnstileBridge.onLog('[CEIR] turnstile interaction done action=' + ACTION); } catch (e) {} },
-      'error-callback': function (code) { mark('t_token_err', { widget_id: ACTION, code: String(code) }); finishError(code); },
-      'timeout-callback': function () { mark('t_token_err', { widget_id: ACTION, code: 'timeout-callback' }); finishError('timeout'); },
-      'expired-callback': function () { mark('t_token_expired', { widget_id: ACTION }); try { if (wid != null) { window.turnstile.reset(wid); if (ACTION === 'device-data') setTimeout(function () { try { window.turnstile.execute(wid); } catch (e) {} }, 300); } } catch (e) {} }
-    });
-  } catch (e) {
-    mark('t_token_err', { widget_id: ACTION, code: 'render-error' });
-    finishError('render-error');
-    return;
-  }
-  window._turnstileRenderedForAction = true;
-  mark('t_widget_ready', { widget_id: ACTION, ready: true });
-  // vc53 phone 21:25 'Checkbox, widget အကုန်ပြ': show the actual widget
-  // visible+tappable as soon as it renders, never offscreen-only.
-  try { TurnstileBridge.onInteractive(); } catch (e) {}
-  // vc53 dex 6s interactive check (backup show): no token in 6s -> show the widget
-  // dialog (visible+tappable) instead of solving invisibly offscreen.
-  setTimeout(function () {
+mark('t_native_mint_start', { action: ACTION, timeout_ms: 120000, page: 'check-status', overlay: true });
+function doRender() {
     if (done) return;
-    mark('t_interactive_check', { widget_id: ACTION, after_ms: 6000 });
-    try { TurnstileBridge.onInteractive(); } catch (e) {}
-  }, 6000);
-  // vc51: 120s token window (field token at 75s/92s on 7A; 40s cut a working challenge).
-  setTimeout(function () {
-    if (done) return;
-    mark('t_token_err', { widget_id: ACTION, code: 'timeout', timeout_ms: 120000 });
-    finishError('timeout');
-  }, 120000);
-  var iv2 = setInterval(function () {
-    if (done) { clearInterval(iv2); return; }
+    if (window._turnstileRenderedForAction === ACTION) return;
+    if (typeof turnstile === 'undefined') {
+        return;
+    }
+    var currentUrl = window.location.href || '';
+    if (!currentUrl.startsWith('https://ceir.gov.mm')) {
+        if (!window._turnstileRenderBlocked) {
+            window._turnstileRenderBlocked = true;
+            window._turnstileInjectedForAction = null;
+            mark('t_render_blocked', { widget_id: ACTION });
+        }
+        return;
+    }
+    window._turnstileRenderedForAction = ACTION;
     try {
-      var g = (window.turnstile && window.turnstile.getResponse && wid != null)
-        ? window.turnstile.getResponse(wid) : '';
-      if (g && g.length > 20) {
-        mark('t_token_ok', { widget_id: ACTION, token_len: String(g).length });
-        finishToken(g);
-      }
-    } catch (e) {}
-  }, 500);
-  if (ACTION === 'device-data') {
-    setTimeout(function () {
-      if (done) return;
-      mark('t_execute', { widget_id: ACTION });
-      try { window.turnstile.execute(wid); } catch (e) { finishError('execute-error'); }
-    }, 300);
-  }
-});
+        var isDeviceData = (ACTION === 'device-data');
+        mark('t_widget_render', { widget_id: ACTION, action: ACTION, appearance: isDeviceData ? 'interaction-only' : 'always', execution: isDeviceData ? 'execute' : 'render' });
+        var ourWidgetId = turnstile.render('#turnstile-widget-target', {
+            sitekey: SITEKEY,
+            action: ACTION,
+            theme: THEME,
+            appearance: isDeviceData ? 'interaction-only' : 'always',
+            execution: isDeviceData ? 'execute' : 'render',
+            callback: function(token) {
+                window._tokenResolved = true;
+                statusText.innerText = 'အတည်ပြုပြီးပါပြီ။';
+                mark('t_token_ok', { widget_id: ACTION, token_len: String(token || '').length });
+                finishToken(token);
+            },
+            'error-callback': function(code) {
+                var codeStr = String(code || 'unknown');
+                errorPanel.style.display = 'block';
+                errorPanel.innerText = 'Turnstile error ' + codeStr + ' — widget failed';
+                mark('t_token_err', { widget_id: ACTION, code: codeStr });
+                finishError(codeStr);
+            },
+            'expired-callback': function() {
+                mark('t_token_expired', { widget_id: ACTION });
+                try { turnstile.reset('#turnstile-widget-target'); } catch(e) {}
+            },
+            'timeout-callback': function() {
+                mark('t_token_err', { widget_id: ACTION, code: 'timeout-callback' });
+                finishError('timeout');
+            }
+        });
+        mark('t_widget_ready', { widget_id: ACTION, ready: true });
+        if (isDeviceData && typeof turnstile !== 'undefined' && turnstile.execute) {
+            mark('t_execute', { widget_id: ACTION });
+            try { turnstile.execute(ourWidgetId); } catch(e) {}
+        }
+        window._tokenResolved = false;
+        setTimeout(function() {
+            if (done) return;
+            mark('t_interactive_check', { widget_id: ACTION, after_ms: 6000 });
+            if (!window._tokenResolved) {
+                try { TurnstileBridge.onInteractive(); } catch(e) {}
+            }
+        }, 6000);
+        setTimeout(function () {
+            if (done) return;
+            mark('t_token_err', { widget_id: ACTION, code: 'timeout', timeout_ms: 120000 });
+            finishError('timeout');
+        }, 120000);
+    } catch(err) {
+        mark('t_token_err', { widget_id: ACTION, code: 'render-error' });
+        finishError('render-error');
+    }
+}
+if (typeof turnstile !== 'undefined') {
+    doRender();
+} else {
+    var existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+    if (!existing) {
+        var script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        script.onload = function() {
+            doRender();
+        };
+        script.onerror = function() {
+            mark('t_token_err', { widget_id: ACTION, code: 'api-not-ready' });
+            finishError('api-not-ready');
+        };
+        document.head.appendChild(script);
+    }
+    var attempts = 0;
+    var timer = setInterval(function() {
+        attempts++;
+        if (typeof turnstile !== 'undefined') {
+            clearInterval(timer);
+            doRender();
+        } else if (attempts > 480) {
+            clearInterval(timer);
+            mark('t_token_err', { widget_id: ACTION, code: 'api-not-ready' });
+            finishError('api-not-ready');
+        }
+    }, 250);
+}
 })();
 """.trimIndent()
     }
