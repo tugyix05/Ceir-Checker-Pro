@@ -14,8 +14,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: vc44 dex WebView controls
-        run: python3 tools/ceir_vc44_controls.py
+      - name: vc45 dex api.js controls
+        run: python3 tools/ceir_vc45_controls.py
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
