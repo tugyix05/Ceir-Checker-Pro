@@ -16,7 +16,6 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebViewClient
 import android.view.Gravity
 import android.widget.FrameLayout
-import android.widget.TextView
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 
@@ -129,6 +128,10 @@ class TurnstileTokenProvider(
         )
         wv.alpha = 0.01f
         wv.translationX = -10000f
+        // vc55 mockup: no scrollbar, theme bg (no white flash before inject)
+        wv.isVerticalScrollBarEnabled = false
+        wv.isHorizontalScrollBarEnabled = false
+        wv.setBackgroundColor(if (req.dark) 0xFF0A0A0B.toInt() else 0xFFF4F7FD.toInt())
         // vc44 dex-exact WebView settings; UA untouched (default, "; wv" kept).
         wv.settings.apply {
             javaScriptEnabled = true
@@ -216,18 +219,8 @@ class TurnstileTokenProvider(
                 req.dialogShown = true
                 val density = activity.resources.displayMetrics.density
                 val overlay = FrameLayout(activity)
-                overlay.setBackgroundColor(0xB3000000.toInt())
+                overlay.setBackgroundColor(0x00000000) // vc55: transparent, header/log stay visible
                 overlay.isClickable = true
-                val title = TextView(activity)
-                title.text = "Verify you are human — checkbox ပေါ်ရင် နှိပ်ပါ"
-                title.setTextColor(0xFFFFC400.toInt())
-                title.textSize = 15f
-                title.gravity = Gravity.CENTER
-                overlay.addView(title, FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
-                    bottomMargin = (150 * density).toInt()
-                })
                 (wv.parent as? ViewGroup)?.removeView(wv)
                 wv.alpha = 1f
                 wv.translationX = 0f
@@ -336,7 +329,9 @@ class TurnstileTokenProvider(
             .replace("__SITEKEY__", JSONObject.quote(req.sitekey))
             .replace("__APPEARANCE__", JSONObject.quote(req.appearance))
             .replace("__EXECUTION__", JSONObject.quote(req.execution))
-            .replace("__THEME__", JSONObject.quote("dark")) // vc48 dex: theme dark always
+            .replace("__THEME__", JSONObject.quote(if (req.dark) "dark" else "light")) // vc55 theme follow
+            .replace("__BG__", JSONObject.quote(if (req.dark) "#0A0A0B" else "#F4F7FD"))
+            .replace("__TEXT__", JSONObject.quote(if (req.dark) "#FFC400" else "#B8860B"))
             .replace("__ATTEMPT__", (req.attempt + 1).toString())
     }
 
@@ -360,6 +355,8 @@ class TurnstileTokenProvider(
 var ACTION = __ACTION__;
 var SITEKEY = __SITEKEY__;
 var THEME = __THEME__;
+var BG = __BG__;
+var TEXT = __TEXT__;
 var ATTEMPT = __ATTEMPT__;
 var done = false;
 var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
@@ -381,14 +378,14 @@ if (existingOverlay) {
 }
 var overlay = document.createElement('div');
 overlay.id = 'turnstile-app-overlay';
-overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:#0F172A;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:#F8FAFC;padding:12px;box-sizing:border-box;overflow:hidden;';
+overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:' + BG + ';z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:#F8FAFC;box-sizing:border-box;overflow:hidden;';
 var widgetBox = document.createElement('div');
 widgetBox.id = 'turnstile-widget-target';
 widgetBox.style.cssText = 'min-height:65px;display:flex;align-items:center;justify-content:center;';
 var statusText = document.createElement('div');
 statusText.id = 'turnstile-status-text';
-statusText.style.cssText = 'margin-top:10px;font-size:12px;color:#94A3B8;text-align:center;';
-statusText.innerText = 'လုံခြုံရေး စစ်ဆေးနေပါသည် (Cloudflare Turnstile)...';
+statusText.style.cssText = 'margin-top:10px;font-size:15px;color:' + TEXT + ';text-align:center;';
+statusText.innerText = 'Verify you are human — checkbox ပေါ်ရင် နှိပ်ပါ';
 var errorPanel = document.createElement('div');
 errorPanel.id = 'turnstile-error-panel';
 errorPanel.style.cssText = 'display:none;margin-top:10px;padding:8px 12px;background:rgba(239,68,68,0.2);border:1px solid #EF4444;border-radius:6px;color:#FCA5A5;font-size:12px;text-align:center;';
@@ -428,7 +425,6 @@ function doRender() {
             execution: isDeviceData ? 'execute' : 'render',
             callback: function(token) {
                 window._tokenResolved = true;
-                statusText.innerText = 'အတည်ပြုပြီးပါပြီ။';
                 mark('t_token_ok', { widget_id: ACTION, token_len: String(token || '').length });
                 finishToken(token);
             },
