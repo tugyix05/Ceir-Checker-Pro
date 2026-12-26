@@ -256,6 +256,9 @@ var tsExtendByKey = {};
 var tsPreTokenByKey = {}; // dex render-execution pre-solve cache (application)
 var tsUsedTokenByKey = {}; // single-use: never hand out same token twice
 var tsHealRefresh = {};
+var tsFreshByKey = {}; // vc43 dex flow: freshly rendered widget already solving (render) / awaiting execute (device-data)
+function tsAppearance(action) { return action === 'device-data' ? 'interaction-only' : 'always'; }
+function tsExecution(action) { return action === 'device-data' ? 'execute' : 'render'; }
 var tokenQueue = Promise.resolve();
 var __ensureInFlight = {};
 var __widgetFailAt = {};
@@ -279,6 +282,7 @@ function forgetWidgetSlot(action, slot) {
   delete tsWidgets[k];
   delete tsHolders[k];
   delete tsPreTokenByKey[k];
+  delete tsFreshByKey[k];
   tsPendingByKey[k] = null;
 }
 // Extension-port: the key that produced repeated token timeouts is suspect.
@@ -334,13 +338,13 @@ function ensureWidgetSlotInner(action, slot) {
       holder.style.cssText = 'width:300px;height:65px;margin:10px auto;';
       holder.setAttribute('data-ext-widget', '1');
       (slotEl || document.body).appendChild(holder);
-      mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 300, rect_h: 65, appearance: 'always', execution: (action === 'application' ? 'render' : 'execute'), sitekey_src: 'per-action' });
+      mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 300, rect_h: 65, appearance: tsAppearance(action), execution: tsExecution(action), sitekey_src: 'per-action' });
       console.log('[CEIR] marker holder-created action=' + action + ' slot=' + slot + ' rect=' + holder.getBoundingClientRect().width + 'x' + holder.getBoundingClientRect().height);
       tsHolders[k] = holder;
       try {
         var wid = window.turnstile.render(holder, {
           sitekey: key, action: action,
-          theme: (window.__cxr_isDark && window.__cxr_isDark()) ? 'dark' : 'light', appearance: 'always', execution: (action === 'application' ? 'render' : 'execute'), size: 'normal',
+          theme: (window.__cxr_isDark && window.__cxr_isDark()) ? 'dark' : 'light', appearance: tsAppearance(action), execution: tsExecution(action), size: 'normal',
           callback: function (t) { try { setLoadMsg(''); } catch (e) {} mark('t_token_ok', { widget_id: k, token_len: String(t||'').length }); setChip('cxr-chip-ts', '✓ Turnstile', true); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); else if (action === 'application' && t && tsUsedTokenByKey[k] !== t) { tsPreTokenByKey[k] = { token: t, at: Date.now() }; mark('t_idcheck_token_ready', {}); } },
           'before-interactive-callback': function () {
             console.log('[CEIR] turnstile interaction needed action=' + action + ' slot=' + slot);
@@ -350,10 +354,13 @@ function ensureWidgetSlotInner(action, slot) {
           },
           'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); try { progress(action); setLoadMsg(action + '...'); } catch (e) {} },
           'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); mark('t_token_err', { widget_id: k, code: String(code) }); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null, code); },
-          'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); delete tsPreTokenByKey[k]; try { var wid2 = tsWidgets[k]; if (wid2 != null) { window.turnstile.reset(wid2); if (action !== 'application') setTimeout(function(){ try{window.turnstile.execute(wid2);}catch(e){} }, 300); } } catch (e) {} }
+          'timeout-callback': function () { console.log('[CEIR] turnstile timeout-callback action=' + action); mark('t_token_err', { widget_id: k, code: 'timeout-callback' }); var r2 = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r2) r2(null, 'timeout'); },
+          'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); mark('t_token_expired', { widget_id: k }); delete tsPreTokenByKey[k]; try { var wid2 = tsWidgets[k]; if (wid2 != null) { window.turnstile.reset(wid2); if (action === 'device-data') setTimeout(function(){ try{window.turnstile.execute(wid2);}catch(e){} }, 300); } } catch (e) {} }
         });
         tsWidgets[k] = wid;
+        tsFreshByKey[k] = true;
         mark('t_widget_ready', { widget_id: k, ready: true });
+        setTimeout(function () { try { var ifr = holder.querySelector('iframe'); var hr = holder.getBoundingClientRect(); var ir = ifr ? ifr.getBoundingClientRect() : null; var cm = String(navigator.userAgent || '').match(/Chrome\/(\d+)/); mark('t_webview', { widget_id: k, chrome_major: cm ? parseInt(cm[1], 10) : 0, holder_w: Math.round(hr.width), holder_h: Math.round(hr.height), iframe_present: !!ifr, iframe_w: ir ? Math.round(ir.width) : 0, iframe_h: ir ? Math.round(ir.height) : 0 }); } catch (e) {} }, 1000);
         console.log('[CEIR] marker widget-rendered action=' + action + ' slot=' + slot + ' wid=' + wid);
         resolve(true);
       } catch (e) { console.log('[CEIR] marker render-error action=' + action + ' err=' + ((e&&e.message)||e)); resolve(false); }
@@ -392,6 +399,7 @@ function tokenForSlot(action, slot) {
       }, ms);
     }
     armTimeout(40000); // dex exact: 40s token timeout, one attempt
+    var iv6 = setTimeout(function () { if (!done) mark('t_6s_no_token', { widget_id: k, interactive_check: true }); }, 6000); // dex exact: 6s interactive check
     tsExtendByKey[k] = function () {}; // dex exact: no extension past 40s
     // Extension-port: poll getResponse() — catches a token whose callback
     // never fired (the exact token-timeout symptom, 2026-11-21).
@@ -409,7 +417,7 @@ function tokenForSlot(action, slot) {
       } catch (e) {}
     }, 500);
     function finish(t, err) {
-      if (done) return; done = true; clearTimeout(to); clearInterval(iv); tsExtendByKey[k] = null;
+      if (done) return; done = true; clearTimeout(to); clearTimeout(iv6); clearInterval(iv); tsExtendByKey[k] = null;
       tsPendingByKey[k] = null;
       if (!err && t) { tsUsedTokenByKey[k] = t; try { setLoadMsg(''); } catch (e) {} }
       if (err) reject(err); else resolve(t);
@@ -417,19 +425,20 @@ function tokenForSlot(action, slot) {
     tsPendingByKey[k] = function (t, code) {
       if (t) finish(t); else finish(null, new Error('turnstile error' + (code ? ' code=' + code : '')));
     };
-    // application dex execution=render: reset auto re-solves, no execute()
-    // call; but if pre-render already solving (no reset needed when token
-    // pending from open), only reset when a stale response exists.
-    if (action === 'application') {
-      mark('t_idcheck_token_use', { pre: false });
-      if (baseline && (tsUsedTokenByKey[k] === baseline)) { try { window.turnstile.reset(wid); } catch (e) {} }
-    } else {
-      try { window.turnstile.reset(wid); } catch (e) {}
+    // vc43 dex flow exact: device-data interaction-only+execute;
+    // every other action always+render (auto-solve, no execute()).
+    // Fresh render widget is already solving; reset only a stale one.
+    var freshWidget = !!tsFreshByKey[k]; delete tsFreshByKey[k];
+    if (action === 'application') mark('t_idcheck_token_use', { pre: false });
+    if (action === 'device-data') {
+      if (!freshWidget && baseline && tsUsedTokenByKey[k] === baseline) { try { window.turnstile.reset(wid); } catch (e) {} }
       setTimeout(function () {
         if (done) return;
         mark('t_execute', { widget_id: k, attempt: 1 });
         try { window.turnstile.execute(wid); } catch (e) { console.log('[CEIR] marker execute-error ' + ((e&&e.message)||e)); finish(null, e); }
       }, 300);
+    } else if (!freshWidget) {
+      try { window.turnstile.reset(wid); } catch (e) {}
     }
   });
 }
