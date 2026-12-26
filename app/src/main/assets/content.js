@@ -254,9 +254,25 @@ function waitHookedKey(action, ms) {
     }, 500);
   });
 }
+// vc53 visible widget status in the 5.5 slots (Check loading / Register
+// top+Evidences / Pay / ID check). The solving widget itself is the native
+// mint WebView, shown in the dex-form dialog at 6s/interactive; slots show
+// live status only — no panel api.js, no double-mint, single-use kept.
+function tsSlotStatus(state, action) {
+  try {
+    var slots = document.querySelectorAll('[id="cxr-ts-slot"]');
+    var txt = state === 'ok' ? '\u2713 Turnstile \u1000\u103c\u100a\u103a\u1015\u103c\u102e\u1038'
+      : state === 'err' ? 'Turnstile error \u2014 Retry'
+      : 'Cloudflare Turnstile \u1016\u103c\u1031\u1014\u1031\u1010\u101a\u103a\u2026 checkbox \u1015\u1031\u102b\u103a\u101b\u1004\u103a \u1014\u103e\u102c\u1015\u103a\u1015\u1031\u1038\u1015\u102b';
+    for (var i = 0; i < slots.length; i++) {
+      slots[i].innerHTML = '<div class="cxr-ts-status" style="border:1.5px dashed #F59E0B;border-radius:12px;padding:12px;text-align:center;font-size:13px;font-weight:700">' + txt + '</div>';
+    }
+  } catch (e) {}
+}
 function ensureWidgetSlot(action, slot) {
-  // vc47: no panel widget pre-render (dex: fresh WebView per token,
-  // no pre-solve). Mint happens in freshTokenSlot via native.
+  // vc53: slot shows live Turnstile status (5.5 visible form); mint stays
+  // native fresh WebView, dialog shows the actual widget when needed.
+  tsSlotStatus('solving', action);
   return Promise.resolve(true);
 }
 var __tsNativePending = {};
@@ -270,9 +286,11 @@ window.__cxr_tsNativeResult = function (reqId, token, err) {
     if (tsUsedTokenByKey[p.k] === token) { p.reject(new Error('turnstile error code=duplicate-token')); return; }
     tsUsedTokenByKey[p.k] = token;
     try { setLoadMsg(''); } catch (e) {}
+    tsSlotStatus('ok', p.k);
     setChip('cxr-chip-ts', '\u2713 Turnstile', true);
     p.resolve(token);
   } else {
+    tsSlotStatus('err', p.k);
     p.reject(new Error(err === 'timeout' ? 'token timeout (' + p.k + ')' : 'turnstile error' + (err ? ' code=' + err : '')));
   }
 };
@@ -298,6 +316,7 @@ function freshTokenSlot(action, slot) {
         }
       }, 570000); // vc51: 2 attempts x (api 120s + token 120s) + margin
       __tsNativePending[reqId] = entry;
+      tsSlotStatus('solving', action);
       mark('t_native_mint', { widget_id: k, action: action, appearance: tsAppearance(action), execution: tsExecution(action) });
       try {
         Android.mintTurnstileToken(reqId, action, key, tsAppearance(action), tsExecution(action),
@@ -383,6 +402,13 @@ function apiCall(method, path, body, preTokenP, mintTries) {
       console.log('[CEIR] token ok action=' + act + ' len=' + String(token).length);
       return apiFetch(method, path, token, body);
     }).then(function (res) {
+      // vc53 register double-send guard: RegistrationRequest POST with
+      // status0/abort may already be accepted server-side — never resend.
+      if (res.status === 0 && /RegistrationRequest/.test(path)) {
+        console.log('[CEIR] register uncertain no-resend status=0');
+        res.statusText = 'register uncertain — no resend';
+        return res;
+      }
       // vc52: fetch fail/timeout -> retry once, attempt() mints a FRESH token (single-use)
       if (res.status === 0 && !fetchRetried) {
         console.log('[CEIR] fetch fail/timeout, fresh-token retry once');
@@ -616,6 +642,7 @@ function showLoading(msg) {
     + '<div id="cxr-ts-slot"></div></div>'
     + '<div class="cxr-load" style="padding:18px"><div class="cxr-spin"></div><div id="cxr-loadmsg">' + esc(msg || 'Checking...') + '</div></div>'
     + '</div>');
+  tsSlotStatus('solving', 'verify-device'); // vc53 widget status in loading slot
 }
 function setLoadMsg(m) {
   var el = document.getElementById('cxr-loadmsg');

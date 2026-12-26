@@ -14,7 +14,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebViewClient
+import android.view.Gravity
 import android.widget.FrameLayout
+import android.widget.TextView
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 
@@ -54,8 +56,10 @@ class TurnstileTokenProvider(
         var webView: WebView? = null
         var lastInjectedUrl: String? = null
         var finished = false
-        var attempt = 0 // vc51: 0 first, 1 auto-retry (300010/api-not-ready only)
+        var attempt = 0 // vc53: 0 first, 1 auto-retry (all retryable codes)
         var watchdog: Runnable? = null
+        var overlay: FrameLayout? = null // vc53 dex-form interactive dialog
+        var dialogShown = false
     }
 
     /** Serial mutex: requests run one at a time, FIFO. Main thread. */
@@ -191,11 +195,72 @@ class TurnstileTokenProvider(
         wv.loadUrl(CHECK_STATUS_URL)
     }
 
+    // vc53: Cloudflare retryable families + local timeout/api/render-gone.
+    private fun isRetryable(error: String?): Boolean {
+        if (error == null) return false
+        if (error in setOf("110600", "110620", "200500", "timeout", "api-not-ready", "render-gone")) return true
+        return error.length == 6 && error.all { it.isDigit() } &&
+            (error.startsWith("300") || error.startsWith("600"))
+    }
+
+    // vc53 dex-form dialog (exact dex dialog class missing UNKNOWN, not
+    // claimed dex-exact): move the SAME mint WebView onscreen in a dim
+    // overlay so the checkbox is visible+tappable. No second mint, token
+    // single-use untouched. Dismissed in finish()/retry destroy path.
+    private fun showInteractive(req: Request, reason: String) {
+        main.post {
+            if (req.finished || req.dialogShown) return@post
+            val activity = activityRef.get() ?: return@post
+            val wv = req.webView ?: return@post
+            try {
+                req.dialogShown = true
+                val density = activity.resources.displayMetrics.density
+                val overlay = FrameLayout(activity)
+                overlay.setBackgroundColor(0xB3000000.toInt())
+                overlay.isClickable = true
+                val title = TextView(activity)
+                title.text = "Verify you are human — checkbox ပေါ်ရင် နှိပ်ပါ"
+                title.setTextColor(0xFFFFC400.toInt())
+                title.textSize = 15f
+                title.gravity = Gravity.CENTER
+                overlay.addView(title, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
+                    bottomMargin = (150 * density).toInt()
+                })
+                (wv.parent as? ViewGroup)?.removeView(wv)
+                wv.alpha = 1f
+                wv.translationX = 0f
+                overlay.addView(wv, FrameLayout.LayoutParams(
+                    (320 * density).toInt(), (200 * density).toInt(), Gravity.CENTER))
+                (activity.window.decorView as ViewGroup).addView(overlay,
+                    FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT))
+                req.overlay = overlay
+                log("t_native_dialog action=${req.action} reason=$reason shown=true")
+            } catch (e: Exception) {
+                req.dialogShown = false
+                log("t_native_dialog_err action=${req.action} code=dialog-fail")
+            }
+        }
+    }
+
+    private fun hideInteractive(req: Request) {
+        try {
+            req.overlay?.let { ov ->
+                (ov.parent as? ViewGroup)?.removeView(ov)
+            }
+        } catch (e: Exception) {}
+        req.overlay = null
+        req.dialogShown = false
+    }
+
     private fun finish(req: Request, token: String?, error: String?) {
         main.post {
             if (req.finished) return@post
-            // vc51: one auto-retry, fresh WebView, only 300010/api-not-ready.
-            if (token == null && req.attempt == 0 && (error == "300010" || error == "api-not-ready")) {
+            // vc53: one auto-retry, fresh WebView, ALL retryable codes
+            // (110600/110620/300xxx/600xxx/200500/timeout/api-not-ready/render-gone).
+            if (token == null && req.attempt == 0 && isRetryable(error)) {
                 req.attempt = 1
                 req.watchdog?.let { main.removeCallbacks(it) }
                 try {
@@ -205,6 +270,7 @@ class TurnstileTokenProvider(
                         wv.webViewClient = WebViewClient(); wv.destroy()
                     }
                 } catch (e: Exception) { Log.d("CEIR", "t_native_destroy_err ${e.javaClass.simpleName}") }
+                hideInteractive(req)
                 req.webView = null
                 log("t_native_retry action=${req.action} code=$error attempt=2")
                 startAttempt(req)
@@ -224,6 +290,7 @@ class TurnstileTokenProvider(
             } catch (e: Exception) {
                 Log.d("CEIR", "t_native_destroy_err ${e.javaClass.simpleName}")
             }
+            hideInteractive(req)
             req.webView = null
             if (active === req) active = null
             log(
@@ -245,6 +312,12 @@ class TurnstileTokenProvider(
         @JavascriptInterface
         fun onError(code: String?) {
             finish(req, null, code?.takeIf { it.isNotBlank() } ?: "error")
+        }
+
+        @JavascriptInterface
+        fun onInteractive() {
+            // vc53: before-interactive / 6s check -> show widget dialog.
+            showInteractive(req, "interactive")
         }
 
         @JavascriptInterface
@@ -342,8 +415,8 @@ ensureTurnstile(function (ok) {
       theme: THEME, appearance: APPEARANCE, execution: EXECUTION,
       callback: function (t) { mark('t_token_ok', { widget_id: ACTION, token_len: String(t || '').length }); finishToken(t); },
       'before-interactive-callback': function () {
-        mark('t_clearance_tap', { required: false, widget_id: ACTION, note: 'turnstile-manual' });
-        try { TurnstileBridge.onLog('[CEIR] turnstile interaction needed action=' + ACTION); } catch (e) {}
+        mark('t_clearance_tap', { required: true, widget_id: ACTION, note: 'turnstile-manual' });
+        try { TurnstileBridge.onInteractive(); } catch (e) {}
       },
       'after-interactive-callback': function () { try { TurnstileBridge.onLog('[CEIR] turnstile interaction done action=' + ACTION); } catch (e) {} },
       'error-callback': function (code) { mark('t_token_err', { widget_id: ACTION, code: String(code) }); finishError(code); },
@@ -357,6 +430,16 @@ ensureTurnstile(function (ok) {
   }
   window._turnstileRenderedForAction = true;
   mark('t_widget_ready', { widget_id: ACTION, ready: true });
+  // vc53 phone 21:25 'Checkbox, widget အကုန်ပြ': show the actual widget
+  // visible+tappable as soon as it renders, never offscreen-only.
+  try { TurnstileBridge.onInteractive(); } catch (e) {}
+  // vc53 dex 6s interactive check (backup show): no token in 6s -> show the widget
+  // dialog (visible+tappable) instead of solving invisibly offscreen.
+  setTimeout(function () {
+    if (done) return;
+    mark('t_interactive_check', { widget_id: ACTION, after_ms: 6000 });
+    try { TurnstileBridge.onInteractive(); } catch (e) {}
+  }, 6000);
   // vc51: 120s token window (field token at 75s/92s on 7A; 40s cut a working challenge).
   setTimeout(function () {
     if (done) return;

@@ -130,13 +130,16 @@ class MainActivity : AppCompatActivity() {
     private var nativeTimeoutRunnable: Runnable? = null
     @Volatile private var checkFinished = false
     private val checkingCount = java.util.concurrent.atomic.AtomicInteger(0)
+    // vc53: mint in-flight count — back guard + timer cover mint phase too
+    private val mintingCount = java.util.concurrent.atomic.AtomicInteger(0)
+    private var panelRecoverCount = 0
     private var restoredLogsImported = false
     private fun resetNativeTimeout() {
         nativeTimeoutRunnable?.let { nativeTimeoutHandler.removeCallbacks(it) }
         val r = Runnable {
             // vc52: 600s from last stage progress; idle form / result / error never fires
             if (!checkFinished && errorPanel.visibility != View.VISIBLE &&
-                (loadingPanel.visibility == View.VISIBLE || checkingCount.get() > 0 || !booted)) {
+                (loadingPanel.visibility == View.VISIBLE || checkingCount.get() > 0 || mintingCount.get() > 0 || !booted)) {
                 showNativeError("Timeout — ထပ်စမ်းပါ")
             }
         }
@@ -185,6 +188,7 @@ class MainActivity : AppCompatActivity() {
                 try { webView.evaluateJavascript("window.__cxr_themeDark=" + themeDark + ";if(window.__cxr_setTheme)window.__cxr_setTheme(" + themeDark + ");", null) } catch (e: Exception) {}
             }
 
+            panelRecoverCount = intent.getIntExtra("panelRecoverCount", 0)
             pendingImei1 = intent.getStringExtra("imei1")
             pendingIdCheck = intent.getBooleanExtra("idCheck", false)
             pendingImei2 = intent.getStringExtra("imei2")
@@ -416,16 +420,29 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                // vc52: renderer death must not kill the process; destroy the
-                // dead panel view and offer Retry (fresh activity) instead.
+                // vc53: renderer death (7A field-proven crashed=true) ->
+                // auto-rebuild panel (fresh activity, same IMEIs, check
+                // resumes) instead of only a Retry screen. Max 2 auto
+                // recoveries, then manual Retry error (no crash loop).
                 override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-                    testLog("panel render-gone crashed=${detail?.didCrash()}")
+                    testLog("panel render-gone crashed=${detail?.didCrash()} recover=$panelRecoverCount")
                     checkingCount.set(0)
+                    mintingCount.set(0)
                     try {
                         (view?.parent as? android.view.ViewGroup)?.removeView(view)
                         view?.destroy()
                     } catch (e: Exception) {}
-                    showNativeError("WebView error — Retry နှိပ်ပါ")
+                    if (panelRecoverCount < 2 && !isFinishing && !isDestroyed) {
+                        testLog("panel auto-recover attempt=${panelRecoverCount + 1}")
+                        val i = android.content.Intent(this@MainActivity, MainActivity::class.java).apply {
+                            putExtra("imei1", pendingImei1); putExtra("imei2", pendingImei2 ?: "")
+                            putExtra("idCheck", pendingIdCheck)
+                            putExtra("panelRecoverCount", panelRecoverCount + 1)
+                        }
+                        finish(); startActivity(i)
+                    } else {
+                        showNativeError("WebView error — Retry နှိပ်ပါ")
+                    }
                     return true
                 }
             }
@@ -889,8 +906,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 return
             }
+            mintingCount.incrementAndGet() // vc53 back guard covers mint
             runOnUiThread { resetNativeTimeout() } // vc52 stage progress
             provider.enqueue(reqId, action, sitekey, appearance, execution, dark) { token, error ->
+                mintingCount.updateAndGet { if (it > 0) it - 1 else 0 }
                 runOnUiThread {
                     // Never deliver a token into a non-CEIR page (e.g. IRD
                     // navigation while a mint was in flight).
@@ -1115,7 +1134,7 @@ class MainActivity : AppCompatActivity() {
         // vc52 back guard: while loading/checking, wait; result/error/idle normal
         if (!::errorPanel.isInitialized || !::loadingPanel.isInitialized) { goBackToScanner(); return }
         val busy = errorPanel.visibility != View.VISIBLE &&
-            (loadingPanel.visibility == View.VISIBLE || checkingCount.get() > 0 || !booted)
+            (loadingPanel.visibility == View.VISIBLE || checkingCount.get() > 0 || mintingCount.get() > 0 || !booted)
         if (busy) {
             Toast.makeText(this, "စစ်နေတုန်း — ခဏစောင့်", Toast.LENGTH_SHORT).show()
             return
