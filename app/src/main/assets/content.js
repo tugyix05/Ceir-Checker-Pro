@@ -391,8 +391,8 @@ function tokenForSlot(action, slot) {
         mark('t_token_err', { widget_id: k, code: 'timeout' }); finish(null, new Error('token timeout (' + k + ')'));
       }, ms);
     }
-    armTimeout(20000);
-    tsExtendByKey[k] = function () { armTimeout(120000); };
+    armTimeout(40000); // dex exact: 40s token timeout, one attempt
+    tsExtendByKey[k] = function () {}; // dex exact: no extension past 40s
     // Extension-port: poll getResponse() — catches a token whose callback
     // never fired (the exact token-timeout symptom, 2026-11-21).
     var baseline = '';
@@ -624,13 +624,7 @@ function verifyAll(imeis, attemptNo, challengeRetried) {
     return out;
   }).catch(function (e) {
     var msg = (e && e.message) || '';
-    var isTokenErr = /token timeout|token empty|widget|turnstile error|no widget|token fail/.test(msg);
-    if (isTokenErr && attemptNo < 3 && !e._tokenExhausted) {
-      console.log('[CEIR] stage: verify-token-retry n=' + attemptNo + ' err=' + msg);
-      if (attemptNo === 2) { try { healWidgetSlot('verify-device', 0); } catch (err) {} }
-      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo + 1, challengeRetried); });
-    }
-    if (isTokenErr) { try { e._tokenExhausted = true; } catch (err) {} }
+    // dex exact: token error = one attempt, no auto retry; user Retry button.
     throw e;
   });
 }
