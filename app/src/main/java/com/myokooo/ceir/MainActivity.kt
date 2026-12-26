@@ -50,6 +50,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private var turnstileProvider: TurnstileTokenProvider? = null
     private lateinit var loadingPanel: LinearLayout
     private lateinit var loadingText: TextView
     private lateinit var logText: TextView
@@ -167,6 +168,8 @@ class MainActivity : AppCompatActivity() {
             Log.d("CEIR", "Received IMEIs: $pendingImei1, $pendingImei2")
 
             webView = findViewById(R.id.webView)
+            // vc47: token mint in fresh offscreen WebView per token (dex 1+2).
+            turnstileProvider = TurnstileTokenProvider(this) { msg -> testLog(msg) }
             loadingPanel = findViewById(R.id.loadingPanel)
             loadingText = findViewById(R.id.loadingText)
             logText = findViewById(R.id.logText)
@@ -823,6 +826,52 @@ class MainActivity : AppCompatActivity() {
          * API's gsmaBrandName/gsmaModelName when empty.
          * Called on a WebView background thread; waits max ~2s for the preload.
          */
+        /**
+         * vc47: content.js asks native to mint one Turnstile token in a
+         * fresh offscreen WebView (check-status, serial queue, destroyed
+         * after). Result returns via window.__cxr_tsNativeResult; token
+         * value is never logged.
+         */
+        @JavascriptInterface
+        fun mintTurnstileToken(
+            reqId: String, action: String, sitekey: String,
+            appearance: String, execution: String, dark: Boolean
+        ) {
+            val provider = turnstileProvider
+            if (provider == null || reqId.isBlank() || action.isBlank() || sitekey.isBlank()) {
+                runOnUiThread {
+                    try {
+                        webView.evaluateJavascript(
+                            "window.__cxr_tsNativeResult && window.__cxr_tsNativeResult(" +
+                                JSONObject.quote(reqId) + ",null," + JSONObject.quote("bridge-missing") + ");",
+                            null
+                        )
+                    } catch (e: Exception) {}
+                }
+                return
+            }
+            provider.enqueue(reqId, action, sitekey, appearance, execution, dark) { token, error ->
+                runOnUiThread {
+                    // Never deliver a token into a non-CEIR page (e.g. IRD
+                    // navigation while a mint was in flight).
+                    val host = try { android.net.Uri.parse(webView.url ?: "").host } catch (e: Exception) { null }
+                    if (host != "ceir.gov.mm") {
+                        testLog("t_native_result_dropped host_ok=false")
+                        return@runOnUiThread
+                    }
+                    try {
+                        webView.evaluateJavascript(
+                            "window.__cxr_tsNativeResult && window.__cxr_tsNativeResult(" +
+                                JSONObject.quote(reqId) + "," +
+                                (if (token != null) JSONObject.quote(token) else "null") + "," +
+                                (if (error != null) JSONObject.quote(error) else "null") + ");",
+                            null
+                        )
+                    } catch (e: Exception) {}
+                }
+            }
+        }
+
         /** cf_clearance present? Boolean only, value never leaves native. */
         @JavascriptInterface
         fun cookiePresent(): Boolean = clearanceCookie()
@@ -973,6 +1022,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        turnstileProvider?.shutdown()
+        turnstileProvider = null
         super.onDestroy()
         stopLoadingBarAnimation()
     }

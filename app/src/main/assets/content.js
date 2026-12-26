@@ -179,40 +179,17 @@ function findSitekeyAsync(action) {
   console.log('[CEIR] sitekey src=hardcoded:' + (action || '?'));
   return Promise.resolve(hc);
 }
-// vc45 dex exact api.js loading: if window.turnstile exists, no inject.
-// If a Turnstile script tag already exists, no inject; poll 250ms x41.
-// Inject api.js?render=explicit once only when no tag exists.
-var TS_API_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-function tsScriptCount() {
-  try { return document.querySelectorAll('script[src*="challenges.cloudflare.com/turnstile"]').length; } catch (e) { return 0; }
-}
-function tsProbe(k, holder, phase) {
-  try {
-    var ifr = holder ? holder.querySelectorAll('iframe').length : document.querySelectorAll('iframe[src*="challenges.cloudflare.com"]').length;
-    mark('t_ts_probe', { widget_id: k || '', phase: phase, script_count: tsScriptCount(), iframe_count: ifr, ref_same: !!(window.__tsRef && window.turnstile === window.__tsRef) });
-  } catch (e) {}
-}
+// vc47 dex items 1+2: token mint moved to native fresh WebView per
+// token (offscreen 320x200dp, alpha 0.01, translationX -10000,
+// check-status page, serial queue, destroyed after). Panel page no
+// longer loads api.js or renders a widget; api.js dex loading,
+// appearance/execution and 40s timeout now run in the fresh page
+// (TurnstileTokenProvider). ensureTurnstile kept as call-site gate.
 function ensureTurnstile() {
   try { progress('Turnstile loading...'); } catch (e) {}
   try { setLoadMsg('Turnstile loading...'); } catch (e) {}
-  console.log('[CEIR] stage: turnstile-inject');
-  return new Promise(function (resolve) {
-    if (window.turnstile && window.turnstile.render) { console.log('[CEIR] stage: turnstile-ready=true'); resolve(true); return; }
-    if (!window._turnstileInjectedForAction && tsScriptCount() === 0) {
-      window._turnstileInjectedForAction = true;
-      try {
-        var sc = document.createElement('script');
-        sc.src = TS_API_URL; sc.async = true;
-        document.head.appendChild(sc);
-      } catch (e) {}
-    }
-    var polls = 0;
-    var iv = setInterval(function () {
-      polls++;
-      if (window.turnstile && window.turnstile.render) { clearInterval(iv); console.log('[CEIR] stage: turnstile-ready=true'); resolve(true); }
-      else if (polls > 41) { clearInterval(iv); console.log('[CEIR] stage: turnstile-ready=false'); resolve(false); }
-    }, 250);
-  });
+  console.log('[CEIR] stage: turnstile-native-fresh');
+  return Promise.resolve(true);
 }
 
 // ---------------- widgets & tokens ----------------
@@ -278,150 +255,59 @@ function waitHookedKey(action, ms) {
   });
 }
 function ensureWidgetSlot(action, slot) {
-  var k = wkey(action, slot);
-  if (__ensureInFlight[k]) return __ensureInFlight[k];
-  var p = ensureWidgetSlotInner(action, slot);
-  __ensureInFlight[k] = p;
-  p.then(function(ok){ delete __ensureInFlight[k]; if(!ok) __widgetFailAt[k]=Date.now(); }, function(){ delete __ensureInFlight[k]; __widgetFailAt[k]=Date.now(); });
-  return p;
+  // vc47: no panel widget pre-render (dex: fresh WebView per token,
+  // no pre-solve). Mint happens in freshTokenSlot via native.
+  return Promise.resolve(true);
 }
-function ensureWidgetSlotInner(action, slot) {
-  var k = wkey(action, slot);
-  return new Promise(function (resolve) {
-    if (tsWidgets[k] != null) {
-      var h0 = tsHolders[k]; var slot0 = document.getElementById('cxr-ts-slot');
-      if (h0 && h0.isConnected && (!slot0 || h0.parentNode === slot0)) { resolve(true); return; }
-      forgetWidgetSlot(action, slot);
-    }
-    // After a self-heal, give the site up to 5s to render a fresh hooked
-    // key before falling back to findSitekeyAsync (hardcoded per-action).
-    var cool = __widgetFailAt[k] && (Date.now() - __widgetFailAt[k] < 60000);
-    var start = (cool ? sleep(1000) : Promise.resolve()).then(function(){ return tsHealRefresh[k]
-      ? waitHookedKey(action, 5000).then(function () { tsHealRefresh[k] = false; })
-      : Promise.resolve(); });
-    start.then(function () { return findSitekeyAsync(action); }).then(function (key) {
-      if (!key) { resolve(false); return; }
-      // PANEL: one visible widget at a time, full size, inside the panel.
-      for (var ok2 in tsWidgets) { if (ok2 !== k) { var p2 = ok2.split('#'); forgetWidgetSlot(p2[0], parseInt(p2[1] || '0', 10)); } }
-      var slotEl = document.getElementById('cxr-ts-slot');
-      if (!slotEl) { showLoading('Checking IMEI...'); slotEl = document.getElementById('cxr-ts-slot'); }
-      var holder = document.createElement('div');
-      holder.style.cssText = 'width:320px;height:200px;margin:10px auto;display:flex;align-items:center;justify-content:center;';
-      holder.setAttribute('data-ext-widget', '1');
-      (slotEl || document.body).appendChild(holder);
-      mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 320, rect_h: 200, appearance: tsAppearance(action), execution: tsExecution(action), sitekey_src: 'per-action' });
-      console.log('[CEIR] marker holder-created action=' + action + ' slot=' + slot + ' rect=' + holder.getBoundingClientRect().width + 'x' + holder.getBoundingClientRect().height);
-      tsHolders[k] = holder;
-      try {
-        var wid = window.turnstile.render(holder, {
-          sitekey: key, action: action,
-          theme: (window.__cxr_isDark && window.__cxr_isDark()) ? 'dark' : 'light', appearance: tsAppearance(action), execution: tsExecution(action), size: 'normal',
-          callback: function (t) { try { setLoadMsg(''); } catch (e) {} mark('t_token_ok', { widget_id: k, token_len: String(t||'').length }); setChip('cxr-chip-ts', '✓ Turnstile', true); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); else if (action === 'application' && t && tsUsedTokenByKey[k] !== t) { tsPreTokenByKey[k] = { token: t, at: Date.now() }; mark('t_idcheck_token_ready', {}); } },
-          'before-interactive-callback': function () {
-            console.log('[CEIR] turnstile interaction needed action=' + action + ' slot=' + slot);
-            mark('t_clearance_tap', { required: false, widget_id: k, note: 'turnstile-manual' });
-            try { setLoadMsg('အပေါ်က checkbox ကို နှိပ်ပေးပါ'); progress('Turnstile နှိပ်ပေးပါ'); setChip('cxr-chip-ts', 'Turnstile နှိပ်ပေးပါ', false); } catch (e) {}
-            try { var slotEl2=document.getElementById('cxr-ts-slot'); if(slotEl2) slotEl2.scrollIntoView({behavior:'smooth'}); } catch(e) {} if (tsExtendByKey[k]) tsExtendByKey[k]();
-          },
-          'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); try { progress(action); setLoadMsg(action + '...'); } catch (e) {} },
-          'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); mark('t_token_err', { widget_id: k, code: String(code) }); tsProbe(k, holder, 'end'); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null, code); },
-          'timeout-callback': function () { console.log('[CEIR] turnstile timeout-callback action=' + action); mark('t_token_err', { widget_id: k, code: 'timeout-callback' }); var r2 = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r2) r2(null, 'timeout'); },
-          'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); mark('t_token_expired', { widget_id: k }); delete tsPreTokenByKey[k]; try { var wid2 = tsWidgets[k]; if (wid2 != null) { window.turnstile.reset(wid2); if (action === 'device-data') setTimeout(function(){ try{window.turnstile.execute(wid2);}catch(e){} }, 300); } } catch (e) {} }
-        });
-        tsWidgets[k] = wid;
-        window._turnstileRenderedForAction = true;
-        try { window.__tsRef = window.turnstile; } catch (e) {}
-        tsProbe(k, holder, 'render');
-        [1500, 3500, 8000].forEach(function (ms) { setTimeout(function () { tsProbe(k, holder, 'probe' + ms); }, ms); });
-        tsFreshByKey[k] = true;
-        mark('t_widget_ready', { widget_id: k, ready: true });
-        setTimeout(function () { try { var ifr = holder.querySelector('iframe'); var hr = holder.getBoundingClientRect(); var ir = ifr ? ifr.getBoundingClientRect() : null; var cm = String(navigator.userAgent || '').match(/Chrome\/(\d+)/); mark('t_webview', { widget_id: k, chrome_major: cm ? parseInt(cm[1], 10) : 0, holder_w: Math.round(hr.width), holder_h: Math.round(hr.height), iframe_present: !!ifr, iframe_w: ir ? Math.round(ir.width) : 0, iframe_h: ir ? Math.round(ir.height) : 0 }); } catch (e) {} }, 1000);
-        console.log('[CEIR] marker widget-rendered action=' + action + ' slot=' + slot + ' wid=' + wid);
-        resolve(true);
-      } catch (e) { console.log('[CEIR] marker render-error action=' + action + ' err=' + ((e&&e.message)||e)); resolve(false); }
-    });
-  });
-}
-function tokenForSlot(action, slot) {
-  var k = wkey(action, slot);
-  if (action === 'application') {
-    var pre = tsPreTokenByKey[k];
-    if (pre && pre.token && Date.now() - pre.at < 290000 && tsUsedTokenByKey[k] !== pre.token) {
-      delete tsPreTokenByKey[k];
-      tsUsedTokenByKey[k] = pre.token;
-      try { setLoadMsg(''); } catch (e) {}
-      mark('t_idcheck_token_use', { pre: true });
-      return Promise.resolve(pre.token);
-    }
-    delete tsPreTokenByKey[k];
+var __tsNativePending = {};
+var __tsNativeSeq = 0;
+window.__cxr_tsNativeResult = function (reqId, token, err) {
+  var p = __tsNativePending[reqId];
+  if (!p) return;
+  delete __tsNativePending[reqId];
+  if (p.guard) clearTimeout(p.guard);
+  if (token) {
+    if (tsUsedTokenByKey[p.k] === token) { p.reject(new Error('turnstile error code=duplicate-token')); return; }
+    tsUsedTokenByKey[p.k] = token;
+    try { setLoadMsg(''); } catch (e) {}
+    setChip('cxr-chip-ts', '\u2713 Turnstile', true);
+    p.resolve(token);
+  } else {
+    p.reject(new Error(err === 'timeout' ? 'token timeout (' + p.k + ')' : 'turnstile error' + (err ? ' code=' + err : '')));
   }
-  var wid0 = tsWidgets[k];
-  if (wid0 != null && window.turnstile && window.turnstile.getResponse) {
-    try { var g0 = window.turnstile.getResponse(wid0) || '';
-      if (g0 && g0.length > 20 && tsUsedTokenByKey[k] !== g0) { tsUsedTokenByKey[k] = g0; mark('t_idcheck_token_use', { pre: true, solved: true }); try { setLoadMsg(''); } catch (e) {} return Promise.resolve(g0); }
-    } catch (e) {}
-  }
-  return new Promise(function (resolve, reject) {
-    var wid = tsWidgets[k];
-    if (wid == null) { reject(new Error('no widget')); return; }
-    var done = false;
-    var to = null;
-    function armTimeout(ms) {
-      if (to) clearTimeout(to);
-      to = setTimeout(function () {
-        try { window.turnstile.reset(wid); } catch (e) {}
-        mark('t_token_err', { widget_id: k, code: 'timeout' }); tsProbe(k, tsHolders[k], 'end'); finish(null, new Error('token timeout (' + k + ')'));
-      }, ms);
-    }
-    armTimeout(40000); // dex exact: 40s token timeout, one attempt
-    var iv6 = setTimeout(function () { if (!done) mark('t_6s_no_token', { widget_id: k, interactive_check: true }); }, 6000); // dex exact: 6s interactive check
-    tsExtendByKey[k] = function () {}; // dex exact: no extension past 40s
-    // Extension-port: poll getResponse() — catches a token whose callback
-    // never fired (the exact token-timeout symptom, 2026-11-21).
-    var baseline = '';
-    try { baseline = (window.turnstile.getResponse && window.turnstile.getResponse(wid)) || ''; } catch (e) {}
-    var iv = setInterval(function () {
-      if (done) return;
-      try {
-        var g = (window.turnstile && window.turnstile.getResponse)
-          ? window.turnstile.getResponse(wid) : '';
-        if (g && g.length > 20 && g !== baseline && tsUsedTokenByKey[k] !== g) {
-          console.log('[CEIR] token-poll-hit action=' + action + ' slot=' + slot);
-          finish(g);
-        }
-      } catch (e) {}
-    }, 500);
-    function finish(t, err) {
-      if (done) return; done = true; clearTimeout(to); clearTimeout(iv6); clearInterval(iv); tsExtendByKey[k] = null;
-      tsPendingByKey[k] = null;
-      if (!err && t) { tsUsedTokenByKey[k] = t; try { setLoadMsg(''); } catch (e) {} }
-      if (err) reject(err); else resolve(t);
-    }
-    tsPendingByKey[k] = function (t, code) {
-      if (t) finish(t); else finish(null, new Error('turnstile error' + (code ? ' code=' + code : '')));
-    };
-    // vc43 dex flow exact: device-data interaction-only+execute;
-    // every other action always+render (auto-solve, no execute()).
-    // Fresh render widget is already solving; reset only a stale one.
-    var freshWidget = !!tsFreshByKey[k]; delete tsFreshByKey[k];
-    if (action === 'application') mark('t_idcheck_token_use', { pre: false });
-    if (action === 'device-data') {
-      if (!freshWidget && baseline && tsUsedTokenByKey[k] === baseline) { try { window.turnstile.reset(wid); } catch (e) {} }
-      setTimeout(function () {
-        if (done) return;
-        mark('t_execute', { widget_id: k, attempt: 1 });
-        try { window.turnstile.execute(wid); } catch (e) { console.log('[CEIR] marker execute-error ' + ((e&&e.message)||e)); finish(null, e); }
-      }, 300);
-    } else if (!freshWidget) {
-      try { window.turnstile.reset(wid); } catch (e) {}
-    }
-  });
-}
+};
 function freshTokenSlot(action, slot) {
-  // Direct (unqueued): safe because each slot owns its widget + pending slot.
-  return ensureWidgetSlot(action, slot).then(function (ok) {
-    if (!ok) throw new Error('widget မရ (' + wkey(action, slot) + ')');
-    return tokenForSlot(action, slot);
+  // vc47: one fresh native WebView per token; native queue is the
+  // serial mutex, so parallel slots mint one at a time (dex form).
+  var k = wkey(action, slot);
+  return findSitekeyAsync(action).then(function (key) {
+    return new Promise(function (resolve, reject) {
+      if (typeof Android === 'undefined' || !Android.mintTurnstileToken) {
+        reject(new Error('widget \u1019\u101b (' + k + ')'));
+        return;
+      }
+      var reqId = 'ts' + (++__tsNativeSeq);
+      var entry = { k: k, resolve: resolve, reject: reject, guard: null };
+      // Safety guard only: native watchdog (75s) normally answers
+      // first; this keeps the promise from hanging if bridge is lost.
+      entry.guard = setTimeout(function () {
+        if (__tsNativePending[reqId] === entry) {
+          delete __tsNativePending[reqId];
+          mark('t_token_err', { widget_id: k, code: 'bridge-timeout' });
+          reject(new Error('token timeout (' + k + ')'));
+        }
+      }, 80000);
+      __tsNativePending[reqId] = entry;
+      mark('t_native_mint', { widget_id: k, action: action, appearance: tsAppearance(action), execution: tsExecution(action) });
+      try {
+        Android.mintTurnstileToken(reqId, action, key, tsAppearance(action), tsExecution(action),
+          !!(window.__cxr_isDark && window.__cxr_isDark()));
+      } catch (e) {
+        delete __tsNativePending[reqId];
+        clearTimeout(entry.guard);
+        reject(e);
+      }
+    });
   });
 }
 function freshTokenQueued(action) {
