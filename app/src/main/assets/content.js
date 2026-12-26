@@ -335,10 +335,10 @@ function ensureWidgetSlotInner(action, slot) {
       var slotEl = document.getElementById('cxr-ts-slot');
       if (!slotEl) { showLoading('Checking IMEI...'); slotEl = document.getElementById('cxr-ts-slot'); }
       var holder = document.createElement('div');
-      holder.style.cssText = 'width:300px;height:65px;margin:10px auto;';
+      holder.style.cssText = 'width:320px;height:200px;margin:10px auto;display:flex;align-items:center;justify-content:center;';
       holder.setAttribute('data-ext-widget', '1');
       (slotEl || document.body).appendChild(holder);
-      mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 300, rect_h: 65, appearance: tsAppearance(action), execution: tsExecution(action), sitekey_src: 'per-action' });
+      mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 320, rect_h: 200, appearance: tsAppearance(action), execution: tsExecution(action), sitekey_src: 'per-action' });
       console.log('[CEIR] marker holder-created action=' + action + ' slot=' + slot + ' rect=' + holder.getBoundingClientRect().width + 'x' + holder.getBoundingClientRect().height);
       tsHolders[k] = holder;
       try {
