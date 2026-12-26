@@ -173,74 +173,45 @@ function findSitekeySync() {
   return null;
 }
 function findSitekeyAsync(action) {
-  var hk = (action && HOOKED_KEYS[action]) || null;
-  if (hk) { console.log('[CEIR] sitekey src=hooked:' + action); return Promise.resolve(hk); }
-  try { var ni = JSON.parse(lsGet('__CEIR_V107_SITEKEY_NI__') || '{}');
-    if (action && ni[action]) { console.log('[CEIR] sitekey src=ni-cache:' + action); return Promise.resolve(ni[action]); } } catch (e) {}
-  try { var ds = document.querySelector('[data-sitekey]');
-    if (ds && ds.getAttribute('data-sitekey')) { console.log('[CEIR] sitekey src=data-sitekey'); return Promise.resolve(ds.getAttribute('data-sitekey').replace(/^["']|["']$/g,'')); } } catch (e) {}
-  try { var v101 = JSON.parse(lsGet('__CEIR_V101_SITEKEY_NI__') || '{}');
-    if (action && v101[action]) { console.log('[CEIR] sitekey src=v101-cache:' + action); return Promise.resolve(v101[action]); } } catch (e) {}
+  // vc45 dex exact: hardcoded keys only (verify-imei vs everything else).
+  // No hook/cache/DOM/sitekey override.
   var hc = (action && SITEKEYS[action]) || DEFAULT_SITEKEY;
-  if (hc) { console.log('[CEIR] sitekey src=hardcoded:' + (action || '?')); return Promise.resolve(hc); }
-  // hunt: wait hooked 10s, iframe poll 30s, HTML regex, script regex
-  return waitHookedKey(action, 10000).then(function (got) {
-    if (got) return HOOKED_KEYS[action];
-    return new Promise(function (resolve) {
-      var t0 = Date.now();
-      var iv = setInterval(function () {
-        var fr = document.querySelectorAll('iframe[src*="challenges.cloudflare.com"]');
-        for (var i = 0; i < fr.length; i++) { var m = String(fr[i].src || '').match(/0x4AAAA[A-Za-z0-9_-]{10,}/); if (m) { clearInterval(iv); console.log('[CEIR] sitekey src=iframe-poll'); resolve(m[0]); return; } }
-        if (Date.now() - t0 > 30000) { clearInterval(iv);
-          var k = findSitekeySync();
-          console.log('[CEIR] sitekey src=' + (k ? 'html/script-regex' : 'NONE'));
-          resolve(k); }
-      }, 1000);
-    });
-  });
+  console.log('[CEIR] sitekey src=hardcoded:' + (action || '?'));
+  return Promise.resolve(hc);
 }
-function waitTurnstile(timeoutMs) {
-  return new Promise(function (resolve) {
-    var t0 = Date.now();
-    var iv = setInterval(function () {
-      if (window.turnstile && window.turnstile.render) { clearInterval(iv); resolve(true); }
-      else if (Date.now() - t0 > timeoutMs) { clearInterval(iv); resolve(false); }
-    }, 400);
-  });
-}
-// Mobile: the site loads Turnstile late (or never). Inject api.js ourselves.
+// vc45 dex exact api.js loading: if window.turnstile exists, no inject.
+// If a Turnstile script tag already exists, no inject; poll 250ms x41.
+// Inject api.js?render=explicit once only when no tag exists.
 var TS_API_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-var tsApiInjected = false;
-function injectTurnstileApi() {
-  return new Promise(function (resolve) {
-    if (window.turnstile && window.turnstile.render) { resolve(true); return; }
-    if (tsApiInjected) { resolve(!!(window.turnstile && window.turnstile.render)); return; }
-    tsApiInjected = true;
-    var done = false;
-    function fin(v) { if (!done) { done = true; resolve(v); } }
-    try {
-      var s = document.createElement('script');
-      s.src = TS_API_URL;
-      s.async = true;
-      s.onload = function () { fin(true); };
-      s.onerror = function () { fin(false); };
-      document.head.appendChild(s);
-      setTimeout(function () { fin(!!(window.turnstile && window.turnstile.render)); }, 25000);
-    } catch (e) { fin(false); }
-  });
+function tsScriptCount() {
+  try { return document.querySelectorAll('script[src*="challenges.cloudflare.com/turnstile"]').length; } catch (e) { return 0; }
+}
+function tsProbe(k, holder, phase) {
+  try {
+    var ifr = holder ? holder.querySelectorAll('iframe').length : document.querySelectorAll('iframe[src*="challenges.cloudflare.com"]').length;
+    mark('t_ts_probe', { widget_id: k || '', phase: phase, script_count: tsScriptCount(), iframe_count: ifr, ref_same: !!(window.__tsRef && window.turnstile === window.__tsRef) });
+  } catch (e) {}
 }
 function ensureTurnstile() {
-  // v2 (2026-09-30, fix B): inject immediately — don't burn 8s waiting for the
-  // site's own script on mobile. injectTurnstileApi is idempotent; if the site
-  // loads its copy later it just re-defines the same API (harmless).
   try { progress('Turnstile loading...'); } catch (e) {}
   try { setLoadMsg('Turnstile loading...'); } catch (e) {}
   console.log('[CEIR] stage: turnstile-inject');
-  return injectTurnstileApi().then(function () {
-    return waitTurnstile(20000);
-  }).then(function (ok) {
-    console.log('[CEIR] stage: turnstile-ready=' + ok);
-    return ok;
+  return new Promise(function (resolve) {
+    if (window.turnstile && window.turnstile.render) { console.log('[CEIR] stage: turnstile-ready=true'); resolve(true); return; }
+    if (!window._turnstileInjectedForAction && tsScriptCount() === 0) {
+      window._turnstileInjectedForAction = true;
+      try {
+        var sc = document.createElement('script');
+        sc.src = TS_API_URL; sc.async = true;
+        document.head.appendChild(sc);
+      } catch (e) {}
+    }
+    var polls = 0;
+    var iv = setInterval(function () {
+      polls++;
+      if (window.turnstile && window.turnstile.render) { clearInterval(iv); console.log('[CEIR] stage: turnstile-ready=true'); resolve(true); }
+      else if (polls > 41) { clearInterval(iv); console.log('[CEIR] stage: turnstile-ready=false'); resolve(false); }
+    }, 250);
   });
 }
 
@@ -353,11 +324,15 @@ function ensureWidgetSlotInner(action, slot) {
             try { var slotEl2=document.getElementById('cxr-ts-slot'); if(slotEl2) slotEl2.scrollIntoView({behavior:'smooth'}); } catch(e) {} if (tsExtendByKey[k]) tsExtendByKey[k]();
           },
           'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); try { progress(action); setLoadMsg(action + '...'); } catch (e) {} },
-          'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); mark('t_token_err', { widget_id: k, code: String(code) }); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null, code); },
+          'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); mark('t_token_err', { widget_id: k, code: String(code) }); tsProbe(k, holder, 'end'); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null, code); },
           'timeout-callback': function () { console.log('[CEIR] turnstile timeout-callback action=' + action); mark('t_token_err', { widget_id: k, code: 'timeout-callback' }); var r2 = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r2) r2(null, 'timeout'); },
           'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); mark('t_token_expired', { widget_id: k }); delete tsPreTokenByKey[k]; try { var wid2 = tsWidgets[k]; if (wid2 != null) { window.turnstile.reset(wid2); if (action === 'device-data') setTimeout(function(){ try{window.turnstile.execute(wid2);}catch(e){} }, 300); } } catch (e) {} }
         });
         tsWidgets[k] = wid;
+        window._turnstileRenderedForAction = true;
+        try { window.__tsRef = window.turnstile; } catch (e) {}
+        tsProbe(k, holder, 'render');
+        [1500, 3500, 8000].forEach(function (ms) { setTimeout(function () { tsProbe(k, holder, 'probe' + ms); }, ms); });
         tsFreshByKey[k] = true;
         mark('t_widget_ready', { widget_id: k, ready: true });
         setTimeout(function () { try { var ifr = holder.querySelector('iframe'); var hr = holder.getBoundingClientRect(); var ir = ifr ? ifr.getBoundingClientRect() : null; var cm = String(navigator.userAgent || '').match(/Chrome\/(\d+)/); mark('t_webview', { widget_id: k, chrome_major: cm ? parseInt(cm[1], 10) : 0, holder_w: Math.round(hr.width), holder_h: Math.round(hr.height), iframe_present: !!ifr, iframe_w: ir ? Math.round(ir.width) : 0, iframe_h: ir ? Math.round(ir.height) : 0 }); } catch (e) {} }, 1000);
@@ -395,7 +370,7 @@ function tokenForSlot(action, slot) {
       if (to) clearTimeout(to);
       to = setTimeout(function () {
         try { window.turnstile.reset(wid); } catch (e) {}
-        mark('t_token_err', { widget_id: k, code: 'timeout' }); finish(null, new Error('token timeout (' + k + ')'));
+        mark('t_token_err', { widget_id: k, code: 'timeout' }); tsProbe(k, tsHolders[k], 'end'); finish(null, new Error('token timeout (' + k + ')'));
       }, ms);
     }
     armTimeout(40000); // dex exact: 40s token timeout, one attempt
@@ -870,7 +845,6 @@ function doCheck(imei1, imei2) {
 
   return clearanceWarmup().then(function () { return ensureTurnstile(); }).then(function (okTs) {
     if (!okTs) throw new Error('Turnstile မပွင့် (network စစ်ပါ)');
-    hookTurnstile();
     // Fix D: pre-mint the device-data token NOW, in parallel with the Verifies,
     // so the unpaid path doesn't pay another full token round-trip afterwards.
     // If the pre-mint fails, finishUnpaid falls back to a queued mint.
@@ -1852,7 +1826,6 @@ window.__cxr_idRetry = function () {
 
 // ---------------- boot ----------------
 lsDel('__CEIR_V102_SITEKEY__'); lsDel('__CEIR_V102_SITEKEY_NI__');
-hookTurnstile();
 ensureOverlay();
 showLoading('Loading...');
 try { var __savedLogs = JSON.parse(lsGet('__CEIR_V102_LOGS__') || '[]');
@@ -1860,7 +1833,6 @@ try { var __savedLogs = JSON.parse(lsGet('__CEIR_V102_LOGS__') || '[]');
 try { var __draft = JSON.parse(lsGet('__CEIR_V107_IMEI_DRAFT__') || '[]');
   if (__draft.length) console.log('[CEIR] imei draft restored n=' + __draft.length); } catch (e) {}
 clearanceWarmup();
-setTimeout(function () { ensureTurnstile(); }, 800);
 setTimeout(function () {
   if (checkRunning || window.__cxr_idMode) return;
   var ps = loadPaystate();
