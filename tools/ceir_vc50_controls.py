@@ -67,7 +67,7 @@ check("applicant-before-phub kept", "mergeIdApplicant" in content)
 check("breakdown kept", "collectingCalculations" in content or "collectingFromReg" in content)
 check("vc36 scanner fixes kept", "backgroundTintList = null" in scanner)
 check("version 50/5.9", "versionCode = 50" in gradle and 'versionName = "5.9"' in gradle)
-check("workflow vc49 controls, no vc48 pin", "ceir_vc49_controls.py" in workflow and "ceir_vc48_controls.py" not in workflow)
+check("workflow vc50 controls, no vc49 pin", "ceir_vc50_controls.py" in workflow and "ceir_vc49_controls" not in workflow)
 check("workflow unit tests", "testDebugUnitTest" in workflow)
 
 # vc40 gold only: rendered text/border/tint, siblings unchanged
