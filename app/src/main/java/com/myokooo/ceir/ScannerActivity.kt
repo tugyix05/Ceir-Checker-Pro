@@ -617,6 +617,7 @@ class ScannerActivity : AppCompatActivity() {
                 val lines = text.textBlocks
                     .flatMap { block -> block.lines }
                     .map { line -> line.text to line.boundingBox?.top }
+                    .sortedBy { it.second ?: Int.MAX_VALUE }
                 val found = ImeiUtils.extractImeis(lines)
                 if (found.isNotEmpty()) {
                     handleOcrFound(found)
@@ -841,7 +842,7 @@ class ScannerActivity : AppCompatActivity() {
                 val existing = detectedImeis.find { it.value == imei.value }
                 if (existing != null) {
                     // Re-detected with a better hint/top → upgrade the stored one
-                    if (existing.slotHint == null && imei.slotHint != null) {
+                    if (imei.slotHint != null && existing.slotHint != imei.slotHint) {
                         detectedImeis[detectedImeis.indexOf(existing)] =
                             existing.copy(
                                 slotHint = imei.slotHint,
@@ -871,6 +872,8 @@ class ScannerActivity : AppCompatActivity() {
      * 3. hint မပါရင် အပေါ်ဆုံး (top အငယ်ဆုံး) က IMEI 1
      */
     private fun assignSlots(list: List<DetectedImei>): Pair<DetectedImei?, DetectedImei?> {
+        // vc46: single scan အမြဲ box1 (iPhone / hint2 မှားဖတ်လည်း)
+        if (list.size == 1) return list.first() to null
         val slot1 = list.find { it.slotHint == 1 }
         val slot2 = list.find { it.slotHint == 2 && it != slot1 }
         val remaining = list.filter { it != slot1 && it != slot2 }.toMutableList()
@@ -887,8 +890,12 @@ class ScannerActivity : AppCompatActivity() {
     }
 
     private fun refreshSlotDisplay() {
-        // Write-once: scan fills final box, never moves existing box value.
+        // vc46: scan-owned value hint မှန်လာရင် box ရွှေ့; manual ရိုက်ထားတာ မထိ
         val (slot1, slot2) = assignSlots(detectedImeis)
+        fun scanOwned(v: String) = detectedImeis.any { it.value == v }
+        val cur1 = imei1Text.text.toString(); val cur2 = imei2Text.text.toString()
+        if (cur1.isNotEmpty() && scanOwned(cur1) && cur1 != slot1?.value) imei1Text.setText("")
+        if (cur2.isNotEmpty() && scanOwned(cur2) && cur2 != slot2?.value) imei2Text.setText("")
         if (imei1Text.text.isEmpty() && slot1 != null &&
             imei2Text.text.toString() != slot1.value) imei1Text.setText(slot1.value)
         if (imei2Text.text.isEmpty() && slot2 != null &&

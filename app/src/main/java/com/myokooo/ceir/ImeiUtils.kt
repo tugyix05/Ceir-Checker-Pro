@@ -17,7 +17,7 @@ object ImeiUtils {
 
     // "IMEI1" သို့မဟုတ် "IMEI2" ဆိုတဲ့ Slot Hint ကို ရှာတဲ့ Regex
     private val IMEI_SLOT_REGEX = Regex(
-        """IMEI\s*([12])""",
+        """IMEI\s*([12])(?!\d)""",
         RegexOption.IGNORE_CASE
     )
 
@@ -52,8 +52,13 @@ object ImeiUtils {
 
         // လိုင်းတစ်လိုင်းချင်း စစ်
         var currentSlot: Int? = null
+        var slotCarryLines = 0
 
-        for ((line, lineTop) in lines) {
+        // vc46: OCR lines top order — IMEI1 အပေါ်၊ IMEI2 အောက်
+        val orderedLines = lines.withIndex()
+            .sortedWith(compareBy({ it.value.second ?: Int.MAX_VALUE }, { it.index }))
+            .map { it.value }
+        for ((line, lineTop) in orderedLines) {
             val hasImeiLabel = IMEI_LABEL_REGEX.containsMatchIn(line)
 
             // FIX: IMEI label မပါတဲ့ လိုင်းမှာသာ skip-label စစ်
@@ -64,6 +69,15 @@ object ImeiUtils {
             val slotMatch = IMEI_SLOT_REGEX.find(line)
             if (slotMatch != null) {
                 currentSlot = slotMatch.groupValues[1].toIntOrNull()
+                slotCarryLines = 0
+            } else if (hasImeiLabel) {
+                // plain "IMEI:" (iPhone single) — အရင် slot carry မယူ
+                currentSlot = null
+                slotCarryLines = 0
+            } else if (currentSlot != null) {
+                // label carry နောက်တစ်လိုင်းပဲ
+                slotCarryLines++
+                if (slotCarryLines > 1) { currentSlot = null; slotCarryLines = 0 }
             }
 
             // IMEI ပါတဲ့ လိုင်း ဒါမှမဟုတ် Slot သတ်မှတ်ထားတဲ့ လိုင်း ဖြစ်ရမယ်
