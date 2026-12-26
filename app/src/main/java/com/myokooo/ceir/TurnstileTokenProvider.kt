@@ -12,6 +12,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import org.json.JSONObject
@@ -103,6 +104,16 @@ class TurnstileTokenProvider(
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun startAttempt(req: Request) {
+        // vc52: WebView create/addView/loadUrl failure -> error callback, no crash
+        try {
+            startAttemptInner(req)
+        } catch (e: Exception) {
+            log("t_native_start_err action=${req.action} code=webview-create-fail")
+            finish(req, null, "webview-create-fail")
+        }
+    }
+
+    private fun startAttemptInner(req: Request) {
         val activity = activityRef.get() ?: run { finish(req, null, "destroyed"); return }
         req.lastInjectedUrl = null
         val density = activity.resources.displayMetrics.density
@@ -158,6 +169,14 @@ class TurnstileTokenProvider(
                     log("t_native_page_err action=${req.action} code=page-load")
                     finish(req, null, "page-load")
                 }
+            }
+
+            // vc52: mint renderer death -> error callback (JS retry mints
+            // fresh), dead view destroyed in finish(), process survives.
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                log("t_native_render_gone action=${req.action} crashed=${detail?.didCrash()}")
+                finish(req, null, "render-gone")
+                return true
             }
         }
         // Overlay on decorView: no panel layout shift.

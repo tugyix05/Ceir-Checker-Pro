@@ -332,20 +332,32 @@ function apiFetch(method, path, token, body) {
   mark('t_verify_start', { sent_by: 'panel-webview', endpoint: String(path).split('?')[0], ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
   var sep = path.indexOf('?') !== -1 ? '&' : '?';
   var url = API_BASE + path + sep + 'altchaData=' + encodeURIComponent(token);
+  // vc52: 60s AbortController timeout; a hung fetch must not hang the check
+  var __ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var __abortT = __ctl ? setTimeout(function () { try { __ctl.abort(); } catch (e) {} }, 60000) : null;
+  try { if (typeof Android !== 'undefined' && Android.onChecking) Android.onChecking(true); } catch (e) {}
+  function __doneChecking() {
+    if (__abortT) { clearTimeout(__abortT); __abortT = null; }
+    try { if (typeof Android !== 'undefined' && Android.onChecking) Android.onChecking(false); } catch (e) {}
+  }
   return fetch(url, {
     method: method,
     credentials: 'include',
+    signal: __ctl ? __ctl.signal : undefined,
     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/plain, */*' },
     body: method === 'POST' ? JSON.stringify(body || []) : undefined
   }).then(function (r) {
     return r.text().then(function (text) {
+      __doneChecking();
       mark(r.ok ? 't_verify_ok' : 't_verify_err', { sent_by: 'panel-webview', status: r.status, endpoint: String(path).split('?')[0], ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
       console.log('[CEIR] marker api-response path=' + String(path).split('?')[0] + ' status=' + r.status + ' cookie_present=' + cookiePresent);
       return { status: r.status, ok: r.ok, statusText: '', text: text || '', path: path };
     });
   }).catch(function (e) {
+    __doneChecking();
+    var __timedOut = !!(e && (e.name === 'AbortError' || /abort/i.test(String(e.message || e))));
     mark('t_verify_err', { sent_by: 'panel-webview', status: 0, endpoint: String(path).split('?')[0], ts_action: actionForEndpoint(path), cookie_present: cookiePresent });
-    return { status: 0, ok: false, statusText: 'fetch error', text: 'fetch failed: ' + ((e && e.message) || e), path: path };
+    return { status: 0, ok: false, statusText: __timedOut ? 'fetch timeout' : 'fetch error', text: 'fetch failed: ' + ((e && e.message) || e), path: path };
   });
 }
 
@@ -362,7 +374,7 @@ function mintTokenRetry(act, tries) {
 }
 function apiCall(method, path, body, preTokenP, mintTries) {
   var act = actionForEndpoint(path);
-  function attempt(n, challengeRetried) {
+  function attempt(n, challengeRetried, fetchRetried) {
     var tokP = (n === 1 && preTokenP)
       ? preTokenP.then(function (t) { return t ? t : mintTokenRetry(act, mintTries || 3); })
       : mintTokenRetry(act, mintTries || 3);
@@ -371,10 +383,15 @@ function apiCall(method, path, body, preTokenP, mintTries) {
       console.log('[CEIR] token ok action=' + act + ' len=' + String(token).length);
       return apiFetch(method, path, token, body);
     }).then(function (res) {
-      if (/captcha failed/i.test(res.text) && n < 3) return sleep(backoffMs(n)).then(function () { return attempt(n + 1, challengeRetried); });
+      // vc52: fetch fail/timeout -> retry once, attempt() mints a FRESH token (single-use)
+      if (res.status === 0 && !fetchRetried) {
+        console.log('[CEIR] fetch fail/timeout, fresh-token retry once');
+        return sleep(backoffMs(n)).then(function () { return attempt(n + 1, challengeRetried, true); });
+      }
+      if (/captcha failed/i.test(res.text) && n < 3) return sleep(backoffMs(n)).then(function () { return attempt(n + 1, challengeRetried, fetchRetried); });
       if ((isChallengeHtml(res.text) || res.status === 403) && !challengeRetried && !/EncryptedPayload/i.test(res.text || '')) {
         console.log('[CEIR] challenge/403, fresh-token retry once status=' + res.status);
-        return sleep(backoffMs(n)).then(function () { return attempt(n + 1, true); });
+        return sleep(backoffMs(n)).then(function () { return attempt(n + 1, true, fetchRetried); });
       }
       return res;
     });
@@ -462,20 +479,25 @@ function paidCountOf(list) { return list.filter(isPaidResult).length; }
 function sortUnpaidFirst(list) {
   return list.slice().sort(function (a, b) { return (isPaidResult(a) ? 1 : 0) - (isPaidResult(b) ? 1 : 0); });
 }
-function verifyAll(imeis, attemptNo, challengeRetried) {
+function verifyAll(imeis, attemptNo, challengeRetried, fetchRetried) {
   attemptNo = attemptNo || 1;
   return freshTokenSlot('verify-device', 0).then(function (token) {
     if (!token) throw new Error('token empty (verify-device)');
     console.log('[CEIR] token ok action=verify-device len=' + String(token).length);
     return apiFetch('POST', '/openapi/API/IMEI/VerifyNonInteractive', token, imeis.map(String));
   }).then(function (r) {
+    // vc52: verify fetch fail/timeout -> retry once with FRESH token (single-use)
+    if (r.status === 0 && !fetchRetried) {
+      console.log('[CEIR] stage: verify fetch fail/timeout, fresh-token retry once');
+      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo, challengeRetried, true); });
+    }
     if (/captcha failed/i.test(r.text) && attemptNo < 3) {
       console.log('[CEIR] stage: verify-retry n=' + attemptNo);
-      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo + 1, challengeRetried); });
+      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo + 1, challengeRetried, fetchRetried); });
     }
     if ((isChallengeHtml(r.text) || r.status === 403) && !challengeRetried) {
       console.log('[CEIR] verify challenge/403, fresh-token retry once status=' + r.status);
-      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo, true); });
+      return sleep(backoffMs(attemptNo)).then(function () { return verifyAll(imeis, attemptNo, true, fetchRetried); });
     }
     if (!r.ok) {
       var err = new Error(r.status === 403 ? 'API 403 — clearance/Turnstile စစ်ပါ' : 'API ' + r.status);
@@ -1715,6 +1737,8 @@ lsDel('__CEIR_V102_SITEKEY__'); lsDel('__CEIR_V102_SITEKEY_NI__');
 ensureOverlay();
 showLoading('Loading...');
 try { var __savedLogs = JSON.parse(lsGet('__CEIR_V102_LOGS__') || '[]');
+  // vc52: restored logs into native logLines (export includes them), cap 1000
+  try { if (typeof Android !== 'undefined' && Android.onRestoredLogs) Android.onRestoredLogs(JSON.stringify(__savedLogs.slice(-1000).map(function (x) { return String((x && x.msg) || ''); }))); } catch (e) {}
   console.log('[CEIR] boot ready, restored logs=' + __savedLogs.length); } catch (e) { console.log('[CEIR] boot ready'); }
 try { var __draft = JSON.parse(lsGet('__CEIR_V107_IMEI_DRAFT__') || '[]');
   if (__draft.length) console.log('[CEIR] imei draft restored n=' + __draft.length); } catch (e) {}

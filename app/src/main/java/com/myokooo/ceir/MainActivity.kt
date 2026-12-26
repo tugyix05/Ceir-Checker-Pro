@@ -16,6 +16,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
@@ -124,6 +125,28 @@ class MainActivity : AppCompatActivity() {
     private var pendingImei2: String? = null
     private var imeiSent = false
     private var booted = false
+    // vc52: native timeout stage-reset + back guard + restored log state
+    private val nativeTimeoutHandler = Handler(Looper.getMainLooper())
+    private var nativeTimeoutRunnable: Runnable? = null
+    @Volatile private var checkFinished = false
+    private val checkingCount = java.util.concurrent.atomic.AtomicInteger(0)
+    private var restoredLogsImported = false
+    private fun resetNativeTimeout() {
+        nativeTimeoutRunnable?.let { nativeTimeoutHandler.removeCallbacks(it) }
+        val r = Runnable {
+            // vc52: 600s from last stage progress; idle form / result / error never fires
+            if (!checkFinished && errorPanel.visibility != View.VISIBLE &&
+                (loadingPanel.visibility == View.VISIBLE || checkingCount.get() > 0 || !booted)) {
+                showNativeError("Timeout — ထပ်စမ်းပါ")
+            }
+        }
+        nativeTimeoutRunnable = r
+        nativeTimeoutHandler.postDelayed(r, 600_000)
+    }
+    private fun cancelNativeTimeout() {
+        nativeTimeoutRunnable?.let { nativeTimeoutHandler.removeCallbacks(it) }
+        nativeTimeoutRunnable = null
+    }
 
     /** CEIR TEST: selected UA sent to WebView. */
     private var checkStartMs: Long = 0L
@@ -392,6 +415,19 @@ class MainActivity : AppCompatActivity() {
                         showNativeError("Page load မရ — internet စစ်ပါ (${error?.description})")
                     }
                 }
+
+                // vc52: renderer death must not kill the process; destroy the
+                // dead panel view and offer Retry (fresh activity) instead.
+                override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                    testLog("panel render-gone crashed=${detail?.didCrash()}")
+                    checkingCount.set(0)
+                    try {
+                        (view?.parent as? android.view.ViewGroup)?.removeView(view)
+                        view?.destroy()
+                    } catch (e: Exception) {}
+                    showNativeError("WebView error — Retry နှိပ်ပါ")
+                    return true
+                }
             }
 
             checkStartMs = SystemClock.elapsedRealtime()
@@ -411,12 +447,10 @@ class MainActivity : AppCompatActivity() {
 
             scheduleSync()
 
-            // 120s ကြာမှ result မရောက်သေးရင် native error
-            Handler(Looper.getMainLooper()).postDelayed({
-                if (loadingPanel.visibility == View.VISIBLE) {
-                    showNativeError("Timeout — ထပ်စမ်းပါ")
-                }
-            }, 120_000)
+            // vc52: 600s native timer, reset on every stage progress
+            // (mint 2 attempts + verify + device-data can legitimately
+            // exceed the old 120s from onCreate on a slow check).
+            resetNativeTimeout()
 
         } catch (e: Exception) {
             Log.e("CEIR", "onCreate error", e)
@@ -687,8 +721,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onResultReceived(json: String) {
+        // vc52: success hides any earlier native error panel, stops timer
+        checkFinished = true
+        cancelNativeTimeout()
         stopLoadingBarAnimation()
         loadingPanel.visibility = View.GONE
+        errorPanel.visibility = View.GONE
         try {
             saveToDatabase(json)
         } catch (e: Exception) {
@@ -697,6 +735,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showNativeError(message: String) {
+        cancelNativeTimeout()
         stopLoadingBarAnimation()
         loadingPanel.visibility = View.GONE
         errorPanel.visibility = View.VISIBLE
@@ -850,6 +889,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 return
             }
+            runOnUiThread { resetNativeTimeout() } // vc52 stage progress
             provider.enqueue(reqId, action, sitekey, appearance, execution, dark) { token, error ->
                 runOnUiThread {
                     // Never deliver a token into a non-CEIR page (e.g. IRD
@@ -915,8 +955,11 @@ class MainActivity : AppCompatActivity() {
             testLog("result error elapsed=${SystemClock.elapsedRealtime() - checkStartMs}ms msg=$message")
             // content.js က overlay မှာ error card ပြပြီးသား — native loading ပဲ ဖျောက်
             runOnUiThread {
+                checkFinished = true
+                cancelNativeTimeout()
                 stopLoadingBarAnimation()
                 loadingPanel.visibility = View.GONE
+                errorPanel.visibility = View.GONE
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
             }
         }
@@ -929,10 +972,48 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** vc52: content.js apiFetch in-flight count for back guard/timer. */
+        @JavascriptInterface
+        fun onChecking(active: Boolean) {
+            if (active) {
+                checkingCount.incrementAndGet()
+                runOnUiThread { resetNativeTimeout() }
+            } else {
+                checkingCount.updateAndGet { if (it > 0) it - 1 else 0 }
+            }
+        }
+
+        /** vc52: boot restores localStorage logs into native logLines so
+         *  copy/download export includes the previous session. Cap 1000. */
+        @JavascriptInterface
+        fun onRestoredLogs(json: String) {
+            runOnUiThread {
+                if (restoredLogsImported) return@runOnUiThread
+                restoredLogsImported = true
+                try {
+                    val arr = org.json.JSONArray(json)
+                    val restored = mutableListOf<Pair<String, String>>()
+                    val from = maxOf(0, arr.length() - 1000)
+                    for (i in from until arr.length()) {
+                        val line = arr.optString(i)
+                        if (line.isNotBlank()) restored.add(logLevelOf(line) to line)
+                    }
+                    val merged = (restored + logLines).takeLast(1000)
+                    logLines.clear(); logLines.addAll(merged)
+                    renderLog()
+                    testLog("restored logs n=${restored.size}")
+                } catch (e: Exception) {
+                    testLog("restored logs fail")
+                }
+            }
+        }
+
         @JavascriptInterface
         fun onProgress(message: String) {
             Log.d("CEIR", "Progress: $message")
             runOnUiThread {
+                resetNativeTimeout() // vc52 stage progress
+                errorPanel.visibility = View.GONE // vc52: progress after timeout hides error
                 if (message.contains("Turnstile") && message.contains("နှိပ်")) {
                     // PANEL: checkbox is inside the panel overlay already.
                     // Never reveal the original page.
@@ -1022,6 +1103,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        cancelNativeTimeout()
         turnstileProvider?.shutdown()
         turnstileProvider = null
         super.onDestroy()
@@ -1030,6 +1112,14 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        // vc52 back guard: while loading/checking, wait; result/error/idle normal
+        if (!::errorPanel.isInitialized || !::loadingPanel.isInitialized) { goBackToScanner(); return }
+        val busy = errorPanel.visibility != View.VISIBLE &&
+            (loadingPanel.visibility == View.VISIBLE || checkingCount.get() > 0 || !booted)
+        if (busy) {
+            Toast.makeText(this, "စစ်နေတုန်း — ခဏစောင့်", Toast.LENGTH_SHORT).show()
+            return
+        }
         goBackToScanner()
     }
 }
