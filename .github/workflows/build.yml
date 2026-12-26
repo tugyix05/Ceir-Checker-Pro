@@ -14,8 +14,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: vc48 diagnostic size-theme dex controls
-        run: python3 tools/ceir_vc48_controls.py
+      - name: vc49 diagnostic cap holder overlay dex controls
+        run: python3 tools/ceir_vc49_controls.py
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4

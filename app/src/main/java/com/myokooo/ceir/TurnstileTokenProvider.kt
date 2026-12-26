@@ -209,7 +209,7 @@ class TurnstileTokenProvider(
             // Diagnostics markers only (script/iframe/ref counts, codes);
             // mint script never puts token/sitekey values in log lines.
             val msg = message ?: return
-            if (msg.length > 500) return
+            if (msg.length > 2000) return
             log(msg)
         }
     }
@@ -390,7 +390,7 @@ ensureTurnstile(function (ok) {
     return;
   }
   holder = document.createElement('div');
-  holder.style.cssText = 'width:320px;height:200px;min-height:65px;margin:0;display:flex;align-items:center;justify-content:center;';
+  holder.style.cssText = 'position:fixed;top:0;left:0;width:320px;height:200px;min-height:65px;margin:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;';
   holder.setAttribute('data-ext-widget', '1');
   (document.body || document.documentElement).appendChild(holder);
   mark('t_widget_render', { widget_id: ACTION, action: ACTION, creator: 'native-fresh', rect_w: 320, rect_h: 200, appearance: APPEARANCE, execution: EXECUTION, sitekey_src: 'per-action' });
