@@ -330,7 +330,7 @@ function ensureWidgetSlotInner(action, slot) {
       var slotEl = document.getElementById('cxr-ts-slot');
       if (!slotEl) { resolve(false); return; }
       var holder = document.createElement('div');
-      holder.style.cssText = 'width:320px;height:200px;margin:10px auto;display:flex;align-items:center;justify-content:center;';
+      holder.style.cssText = 'width:300px;max-width:100%;min-height:65px;height:auto;margin:0 auto;display:flex;align-items:center;justify-content:center;';
       holder.setAttribute('data-ext-widget', '1');
       slotEl.appendChild(holder);
       mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 320, rect_h: 200, appearance: tsAppearance(action), execution: tsExecution(action), sitekey_src: 'per-action' });
