@@ -258,7 +258,10 @@ function waitHookedKey(action, ms) {
 // top+Evidences / Pay / ID check). The solving widget itself is the native
 // mint WebView, shown in the dex-form dialog at 6s/interactive; slots show
 // live status only — no panel api.js, no double-mint, single-use kept.
+function isCheckAction(action) { return action === 'verify-device' || action === 'device-data'; }
 function tsSlotStatus(state, action) {
+  // vc56: check-only status; non-check slot holds real widget, never wipe/cover it
+  if (!isCheckAction(String(action || '').split('#')[0])) return;
   try {
     var slots = document.querySelectorAll('[id="cxr-ts-slot"]');
     var txt = state === 'ok' ? '\u2713 Turnstile \u1000\u103c\u100a\u103a\u1015\u103c\u102e\u1038'
@@ -270,10 +273,161 @@ function tsSlotStatus(state, action) {
   } catch (e) {}
 }
 function ensureWidgetSlot(action, slot) {
-  // vc53: slot shows live Turnstile status (5.5 visible form); mint stays
-  // native fresh WebView, dialog shows the actual widget when needed.
-  tsSlotStatus('solving', action);
-  return Promise.resolve(true);
+  // vc56: check = native status exact; non-check = real widget in slot
+  if (isCheckAction(action)) { tsSlotStatus('solving', action); return Promise.resolve(true); }
+  return ensureWidgetSlotPanel(action, slot);
+}
+
+// vc56: Register/Pay/ID real widget in slot, 5.5 form. Check stays native.
+var TS_API_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+function tsScriptCount() {
+  try { return document.querySelectorAll('script[src*="challenges.cloudflare.com/turnstile"]').length; } catch (e) { return 0; }
+}
+function loadPanelTurnstile() {
+  return new Promise(function (resolve) {
+    if (window.turnstile && window.turnstile.render) { resolve(true); return; }
+    if (!window._turnstileInjectedForAction && tsScriptCount() === 0) {
+      window._turnstileInjectedForAction = true;
+      try {
+        var sc = document.createElement('script');
+        sc.src = TS_API_URL; sc.async = true;
+        document.head.appendChild(sc);
+      } catch (e) {}
+    }
+    var polls = 0;
+    var iv = setInterval(function () {
+      polls++;
+      if (window.turnstile && window.turnstile.render) { clearInterval(iv); resolve(true); }
+      else if (polls > 480) { clearInterval(iv); window._turnstileInjectedForAction = false; resolve(false); }
+    }, 250);
+  });
+}
+function ensureWidgetSlotPanel(action, slot) {
+  var k = wkey(action, slot);
+  if (__ensureInFlight[k]) return __ensureInFlight[k];
+  var p = ensureWidgetSlotInner(action, slot);
+  __ensureInFlight[k] = p;
+  p.then(function(ok){ delete __ensureInFlight[k]; if(!ok) __widgetFailAt[k]=Date.now(); }, function(){ delete __ensureInFlight[k]; __widgetFailAt[k]=Date.now(); });
+  return p;
+}
+function ensureWidgetSlotInner(action, slot) {
+  var k = wkey(action, slot);
+  return loadPanelTurnstile().then(function (ready) {
+    if (!ready) return false;
+    return new Promise(function (resolve) {
+    if (tsWidgets[k] != null) {
+      var h0 = tsHolders[k]; var slot0 = document.getElementById('cxr-ts-slot');
+      if (h0 && h0.isConnected && (!slot0 || h0.parentNode === slot0)) { resolve(true); return; }
+      forgetWidgetSlot(action, slot);
+    }
+    var cool = __widgetFailAt[k] && (Date.now() - __widgetFailAt[k] < 60000);
+    var start = (cool ? sleep(1000) : Promise.resolve()).then(function(){ return tsHealRefresh[k]
+      ? waitHookedKey(action, 5000).then(function () { tsHealRefresh[k] = false; })
+      : Promise.resolve(); });
+    start.then(function () { return findSitekeyAsync(action); }).then(function (key) {
+      if (!key) { resolve(false); return; }
+      for (var ok2 in tsWidgets) { if (ok2 !== k) { var p2 = ok2.split('#'); forgetWidgetSlot(p2[0], parseInt(p2[1] || '0', 10)); } }
+      var slotEl = document.getElementById('cxr-ts-slot');
+      if (!slotEl) { resolve(false); return; }
+      var holder = document.createElement('div');
+      holder.style.cssText = 'width:320px;height:200px;margin:10px auto;display:flex;align-items:center;justify-content:center;';
+      holder.setAttribute('data-ext-widget', '1');
+      slotEl.appendChild(holder);
+      mark('t_widget_render', { widget_id: k, action: action, creator: 'panel', rect_w: 320, rect_h: 200, appearance: tsAppearance(action), execution: tsExecution(action), sitekey_src: 'per-action' });
+      tsHolders[k] = holder;
+      try {
+        var wid = window.turnstile.render(holder, {
+          sitekey: key, action: action,
+          theme: (window.__cxr_isDark && window.__cxr_isDark()) ? 'dark' : 'light', appearance: tsAppearance(action), execution: tsExecution(action), size: 'normal',
+          callback: function (t) { try { setLoadMsg(''); } catch (e) {} mark('t_token_ok', { widget_id: k, token_len: String(t||'').length }); setChip('cxr-chip-ts', '✓ Turnstile', true); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(t); else if (action === 'application' && t && tsUsedTokenByKey[k] !== t) { tsPreTokenByKey[k] = { token: t, at: Date.now() }; mark('t_idcheck_token_ready', {}); } },
+          'before-interactive-callback': function () {
+            console.log('[CEIR] turnstile interaction needed action=' + action + ' slot=' + slot);
+            mark('t_clearance_tap', { required: false, widget_id: k, note: 'turnstile-manual' });
+            try { setLoadMsg('အပေါ်က checkbox ကို နှိပ်ပေးပါ'); progress('Turnstile နှိပ်ပေးပါ'); setChip('cxr-chip-ts', 'Turnstile နှိပ်ပေးပါ', false); } catch (e) {}
+            try { var slotEl2=document.getElementById('cxr-ts-slot'); if(slotEl2) slotEl2.scrollIntoView({behavior:'smooth'}); } catch(e) {} if (tsExtendByKey[k]) tsExtendByKey[k]();
+          },
+          'after-interactive-callback': function () { console.log('[CEIR] turnstile interaction done action=' + action); try { progress(action); setLoadMsg(action + '...'); } catch (e) {} },
+          'error-callback': function (code) { console.log('[CEIR] turnstile error action=' + action + ' code=' + code); mark('t_token_err', { widget_id: k, code: String(code) }); var r = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r) r(null, code); },
+          'timeout-callback': function () { console.log('[CEIR] turnstile timeout-callback action=' + action); mark('t_token_err', { widget_id: k, code: 'timeout-callback' }); var r2 = tsPendingByKey[k]; tsPendingByKey[k] = null; if (r2) r2(null, 'timeout'); },
+          'expired-callback': function () { console.log('[CEIR] turnstile expired action=' + action); mark('t_token_expired', { widget_id: k }); delete tsPreTokenByKey[k]; try { var wid2 = tsWidgets[k]; if (wid2 != null) window.turnstile.reset(wid2); } catch (e) {} }
+        });
+        tsWidgets[k] = wid;
+        tsFreshByKey[k] = true;
+        mark('t_widget_ready', { widget_id: k, ready: true });
+        resolve(true);
+      } catch (e) { console.log('[CEIR] marker render-error action=' + action + ' err=' + ((e&&e.message)||e)); resolve(false); }
+    });
+    });
+  });
+}
+function tokenForSlot(action, slot) {
+  var k = wkey(action, slot);
+  var stalePre = false;
+  if (action === 'application') {
+    var pre = tsPreTokenByKey[k];
+    if (pre && pre.token && Date.now() - pre.at < 290000 && tsUsedTokenByKey[k] !== pre.token) {
+      delete tsPreTokenByKey[k];
+      tsUsedTokenByKey[k] = pre.token;
+      try { setLoadMsg(''); } catch (e) {}
+      mark('t_idcheck_token_use', { pre: true });
+      return Promise.resolve(pre.token);
+    }
+    if (pre) stalePre = true;
+    delete tsPreTokenByKey[k];
+  }
+  // vc56 stale fix: getResponse only for fresh application pre-solve;
+  // expired pre-token/evidence old token never handed out again.
+  if (action === 'application' && !stalePre) {
+    var wid0 = tsWidgets[k];
+    if (wid0 != null && window.turnstile && window.turnstile.getResponse) {
+      try { var g0 = window.turnstile.getResponse(wid0) || '';
+        if (g0 && g0.length > 20 && tsUsedTokenByKey[k] !== g0) { tsUsedTokenByKey[k] = g0; mark('t_idcheck_token_use', { pre: true, solved: true }); try { setLoadMsg(''); } catch (e) {} return Promise.resolve(g0); }
+      } catch (e) {}
+    }
+  }
+  return new Promise(function (resolve, reject) {
+    var wid = tsWidgets[k];
+    if (wid == null) { reject(new Error('no widget')); return; }
+    var done = false;
+    var to = null;
+    function armTimeout(ms) {
+      if (to) clearTimeout(to);
+      to = setTimeout(function () {
+        try { window.turnstile.reset(wid); } catch (e) {}
+        mark('t_token_err', { widget_id: k, code: 'timeout' }); finish(null, new Error('token timeout (' + k + ')'));
+      }, ms);
+    }
+    armTimeout(120000);
+    var iv6 = setTimeout(function () { if (!done) mark('t_6s_no_token', { widget_id: k, interactive_check: true }); }, 6000);
+    tsExtendByKey[k] = function () {};
+    var baseline = '';
+    try { baseline = (window.turnstile.getResponse && window.turnstile.getResponse(wid)) || ''; } catch (e) {}
+    var iv = setInterval(function () {
+      if (done) return;
+      try {
+        var g = (window.turnstile && window.turnstile.getResponse)
+          ? window.turnstile.getResponse(wid) : '';
+        if (g && g.length > 20 && g !== baseline && tsUsedTokenByKey[k] !== g) {
+          console.log('[CEIR] token-poll-hit action=' + action + ' slot=' + slot);
+          finish(g);
+        }
+      } catch (e) {}
+    }, 500);
+    function finish(t, err) {
+      if (done) return; done = true; clearTimeout(to); clearTimeout(iv6); clearInterval(iv); tsExtendByKey[k] = null;
+      tsPendingByKey[k] = null;
+      if (!err && t) { tsUsedTokenByKey[k] = t; try { setLoadMsg(''); } catch (e) {} }
+      if (err) reject(err); else resolve(t);
+    }
+    tsPendingByKey[k] = function (t, code) {
+      if (t) finish(t); else finish(null, new Error('turnstile error' + (code ? ' code=' + code : '')));
+    };
+    var freshWidget = !!tsFreshByKey[k]; delete tsFreshByKey[k];
+    if (action === 'application') mark('t_idcheck_token_use', { pre: false });
+    if (!freshWidget) {
+      try { window.turnstile.reset(wid); } catch (e) {}
+    }
+  });
 }
 var __tsNativePending = {};
 var __tsNativeSeq = 0;
@@ -295,6 +449,20 @@ window.__cxr_tsNativeResult = function (reqId, token, err) {
   }
 };
 function freshTokenSlot(action, slot) {
+  if (!isCheckAction(action)) {
+    try { if (typeof Android !== 'undefined' && Android.onChecking) Android.onChecking(true); } catch (e) {}
+    var __panelP = ensureWidgetSlotPanel(action, slot).then(function (ok) {
+      if (!ok) throw new Error('widget \u1019\u101b (' + wkey(action, slot) + ')');
+      return tokenForSlot(action, slot);
+    });
+    return __panelP.then(function (t) {
+      try { if (typeof Android !== 'undefined' && Android.onChecking) Android.onChecking(false); } catch (e) {}
+      return t;
+    }, function (e) {
+      try { if (typeof Android !== 'undefined' && Android.onChecking) Android.onChecking(false); } catch (e2) {}
+      throw e;
+    });
+  }
   // vc47: one fresh native WebView per token; native queue is the
   // serial mutex, so parallel slots mint one at a time (dex form).
   var k = wkey(action, slot);

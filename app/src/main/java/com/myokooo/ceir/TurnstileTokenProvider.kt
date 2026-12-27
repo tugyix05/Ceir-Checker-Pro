@@ -332,6 +332,7 @@ class TurnstileTokenProvider(
             .replace("__THEME__", JSONObject.quote(if (req.dark) "dark" else "light")) // vc55 theme follow
             .replace("__BG__", JSONObject.quote(if (req.dark) "#0A0A0B" else "#F4F7FD"))
             .replace("__TEXT__", JSONObject.quote(if (req.dark) "#FFC400" else "#B8860B"))
+            .replace("__FONT_PX__", if (req.action == "verify-device" || req.action == "device-data") "13" else "15")
             .replace("__ATTEMPT__", (req.attempt + 1).toString())
     }
 
@@ -384,7 +385,7 @@ widgetBox.id = 'turnstile-widget-target';
 widgetBox.style.cssText = 'min-height:65px;display:flex;align-items:center;justify-content:center;';
 var statusText = document.createElement('div');
 statusText.id = 'turnstile-status-text';
-statusText.style.cssText = 'margin-top:10px;font-size:15px;color:' + TEXT + ';text-align:center;';
+statusText.style.cssText = 'margin-top:10px;font-size:__FONT_PX__px;color:' + TEXT + ';text-align:center;';
 statusText.innerText = 'Verify you are human — checkbox ပေါ်ရင် နှိပ်ပါ';
 var errorPanel = document.createElement('div');
 errorPanel.id = 'turnstile-error-panel';
